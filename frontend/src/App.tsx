@@ -5,6 +5,8 @@ import Footer from "./components/Footer";
 import HomePage from "./pages/HomePage";
 import ManifestPage from "./pages/ManifestPage";
 import FixesPage from "./pages/FixesPage";
+import Admin from "./pages/AdminPage";
+import Api from "./pages/ApiPage"
 import { getPageFromPath, navigate } from "./router";
 
 export default function App() {
