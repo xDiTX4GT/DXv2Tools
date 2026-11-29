@@ -1,6 +1,6 @@
 import httpx
 from sqlalchemy.orm import Session
-from app.services.hubcap_service import get_hubcap_api_key
+from app.services.authorization_service import get_hubcap_api_key
 from app.config import STEAM_API, HUBCAP_API
 
 async def search_game(

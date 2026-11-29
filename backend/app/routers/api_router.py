@@ -1,11 +1,13 @@
 import httpx
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import JSONResponse, Response
+from fastapi import APIRouter, Header, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
 from app.dependencies import get_db
 from app.services.steam_service import search_game, get_steam_game_data, get_hubcap_game_status
 from app.services.manifest_service import download_manifest
+from app.services.depot_service import download_manifesthub2_depot
 
 router = APIRouter(prefix="/api",tags=["API"])
 
@@ -78,49 +80,121 @@ async def get_steam_details(app_id: str):
     })
 
 #GET
-#/api/manifest/{app_id}?provider=hubcap|ManifestHub2
+#/api/manifest/{app_id}?source=hubcap|ManifestHub2
 #Download a game manifest ZIP file. Counts toward your daily usage (hubcap only).
 @router.get("/manifest/{app_id}")
 async def download_manifest_endpoint(
     app_id: int,
-    provider: Literal["hubcap", "ManifestHub2"] = Query("ManifestHub2"),
+    source: Literal["hubcap", "ryuu", "ManifestHub2"] = Query("ManifestHub2"),
     db: Session = Depends(get_db),
 ):
     try:
-        response = await download_manifest(db, app_id, provider)
+        client, response = await download_manifest(db, app_id, source)
+
     except ValueError:
         raise HTTPException(
             401,
             "Hubcap API key is not configured."
         )
+
     except httpx.RequestError:
         raise HTTPException(
             502,
-            f"Failed to reach {provider} manifest provider."
+            f"Failed to reach {source} manifest source."
         )
 
     if response.status_code == 404:
+        await client.aclose()
         raise HTTPException(
             404,
-            f"Manifest not found on {provider}."
+            f"Manifest not found on {source}."
         )
 
-    if provider == "hubcap" and response.status_code in (401, 403):
+    if source == "hubcap" and response.status_code in (401, 403):
+        await client.aclose()
         raise HTTPException(
             response.status_code,
             "Invalid Hubcap API key."
         )
 
     if response.status_code != 200:
+        status_code = response.status_code
+        await client.aclose()
+
         raise HTTPException(
-            response.status_code,
-            f"Failed to download manifest from {provider}."
+            status_code,
+            f"Failed to download manifest from {source}."
         )
 
-    return Response(
-        content=response.content,
-        media_type=response.headers.get("content-type", "application/zip"),
-        headers={
-            "Content-Disposition": f'attachment; filename="{app_id}.zip"',
-        },
-    )
+    headers = {}
+
+    for header in (
+        "content-type",
+        "content-length",
+        "content-disposition",
+        "content-encoding",
+    ):
+        if header in response.headers:
+            headers[header] = response.headers[header]
+
+        return StreamingResponse(
+            response.aiter_raw(),
+            status_code=response.status_code,
+            headers=headers,
+            background=BackgroundTask(client.aclose),
+        )
+
+@router.get("/depot/{depot_id}/{manifest_id}")
+async def download_depot_endpoint(
+    depot_id: int,
+    manifest_id: int,
+    manifesthub2_depot_apikey: str = Header(...)
+):
+    try:
+        client, response = await download_manifesthub2_depot(manifesthub2_depot_apikey, depot_id, manifest_id)
+
+    except ValueError:
+        raise HTTPException(
+            401,
+            "API key is not configured."
+        )
+
+    except httpx.RequestError:
+        raise HTTPException(
+            502,
+            "Failed to reach depot source."
+        )
+
+    if response.status_code == 404:
+        await client.aclose()
+        raise HTTPException(
+            404,
+            "Manifest not found on server."
+        )
+
+    if response.status_code != 200:
+        status_code = response.status_code
+        await client.aclose()
+
+        raise HTTPException(
+            status_code,
+            "Failed to download manifest from server."
+        )
+
+    headers = {}
+
+    for header in (
+        "content-type",
+        "content-length",
+        "content-disposition",
+        "content-encoding",
+    ):
+        if header in response.headers:
+            headers[header] = response.headers[header]
+
+        return StreamingResponse(
+            response.aiter_raw(),
+            status_code=response.status_code,
+            headers=headers,
+            background=BackgroundTask(client.aclose),
+        )

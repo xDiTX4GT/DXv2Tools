@@ -23,7 +23,7 @@ export function formatUtcTimestamp(timestamp: string): string {
   return `${datePart} ${timePart}`;
 }
 
-type ManifestSource = 'hubcap' | 'ManifestHub2';
+type ManifestSource = 'hubcap' | 'ManifestHub2' | 'ryuu';
 type SearchMode = 'title' | 'appid';
 
 interface Game {
@@ -101,6 +101,8 @@ function unavailableManifestMessage(currentSource: ManifestSource): string {
   switch (currentSource) {
     case 'ManifestHub2':
       return 'Manifest not available from DaRwiN. Try another source; Ex: Jeffrey.';
+    case 'ryuu':
+      return 'Manifest not available from Jarwis. Try another source; Ex: Jeffrey.';
     case 'hubcap':
     default:
       return 'Manifest not available from Jeffrey. Try another source; Ex: DaRwiN.';
@@ -290,7 +292,7 @@ export default function ManifestPage() {
 
     try {
       const res = await fetch(
-        `${API_URL}/api/manifest/${encodeURIComponent(detail.appId)}?provider=${encodeURIComponent(source)}`
+        `${API_URL}/api/manifest/${encodeURIComponent(detail.appId)}?source=${encodeURIComponent(source)}`
       );
 
       if (!res.ok) {
@@ -336,6 +338,12 @@ export default function ManifestPage() {
     description:
       'Jeffrey is a source manifest with 99.9% Game & DLC availability.',
     requestText: 'Requesting manifest from Jeffrey…',
+  },
+  ryuu: {
+    name: 'Jarwis',
+    description:
+      'Jarwis is a free manifest source that provides the latest game updates and DLC, but not as complete as Jeffrey.',
+    requestText: 'Requesting manifest from Jarwis…',
   },
   ManifestHub2: {
     name: 'WoWo',
@@ -386,6 +394,11 @@ export default function ManifestPage() {
                 value: 'ManifestHub2' as const,
                 title: 'DaRwiN',
                 subtitle: 'Alternative',
+              },
+              {
+                value: 'ryuu' as const,
+                title: 'Jarwis',
+                subtitle: 'Good',
               },
               {
                 value: 'hubcap' as const,
