@@ -13,4 +13,4 @@
 - Discord Bot: Python
 - Database: PostgreSQL
 - ORM: SQLAlchemy
-- Deployment: Vercel (Frontend), Railway (Backend), Wispbyte (Discord Bot), Supabase (Database)
+- Deployment: Vercel (Frontend & Backend), Wispbyte (Discord Bot), Supabase (Database)

@@ -1,3 +1,3 @@
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/bot", tags=["Bot"])
+router = APIRouter(prefix="/api/bot", tags=["Bot"])

@@ -177,16 +177,16 @@ const TEAM = [
     bio: "Leads the DiTXTools project, defines product direction, coordinates development, and oversees strategic decisions.",
   },
   {
-    handle: "Adithya",
+    handle: "Wir",
     role: "Frontend & Design",
-    image: "/img/Adithya.jpg",
+    image: "/img/wir.jpg",
     color: "#EC4899",
     bio: "Designs and develops the user interface, focusing on user experience, visual consistency, and responsive layouts.",
   },
   {
-    handle: "Wijaya",
+    handle: "FreeMan",
     role: "Backend & Support",
-    image: "/img/Wijaya.jpg",
+    image: "/img/freeman.jpg",
     color: "#3B82F6",
     bio: "Develops backend services, maintains system stability, and provides technical support for users and community members.",
   },
@@ -246,7 +246,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             marginBottom: 24,
           }}
         >
-          DiTXTools{" "}
+          DXv2Tools{" "}
           <span
             style={{
               background: "linear-gradient(135deg, #A855F7, #EC4899)",

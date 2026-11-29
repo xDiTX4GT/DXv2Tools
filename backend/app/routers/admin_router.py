@@ -4,7 +4,7 @@ from app.schemas import AdminLoginRequest, AdminLoginResponse
 from app.dependencies import verify_admin_credentials
 from app.config import ADMIN_API_KEY
 
-router = APIRouter(prefix="/admin",tags=["Admin"])
+router = APIRouter(prefix="/api/admin",tags=["Admin"])
 
 @router.post("/login", response_model=AdminLoginResponse)
 @limiter.limit("5/minute")
