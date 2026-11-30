@@ -1,6 +1,8 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { API_URL } from "../config";
 
+const STEAM_API = '/steam-api';
+
 export function formatUtcTimestamp(timestamp: string): string {
   const date = new Date(
     /(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp)
@@ -24,17 +26,30 @@ export function formatUtcTimestamp(timestamp: string): string {
 }
 
 type ManifestSource = 'hubcap' | 'ManifestHub2' | 'ryuu';
-type SearchMode = 'title' | 'appid';
 
-interface Game {
-  game_name?: string;
+interface SteamStoreSearchItem {
+  type?: string;
   name?: string;
-  game_id?: string;
-  app_id?: string;
-  appid?: string | number;
+  id?: number | string;
+}
+
+interface SteamStoreSearchResponse {
+  items?: SteamStoreSearchItem[];
+}
+
+interface SteamAppDetails {
+  name?: string;
+  header_image?: string;
+  release_date?: { date?: string };
+  genres?: { description: string }[];
+}
+
+interface SteamAppDetailsResponse {
+  [appId: string]: { success?: boolean; data?: SteamAppDetails };
 }
 
 interface StatusResult {
+  status?: string;
   exists?: boolean;
   available?: boolean;
   update_in_progress?: boolean;
@@ -120,9 +135,27 @@ async function extractErrorMessage(res: Response): Promise<string> {
   return text || `HTTP ${res.status}`;
 }
 
+async function fetchSteamDetails(appId: string): Promise<SteamResult> {
+  const res = await fetch(
+    `${STEAM_API}/appdetails?appids=${encodeURIComponent(appId)}&cc=us&l=en`
+  );
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+  const data: SteamAppDetailsResponse = await res.json();
+  const entry = data[appId];
+  if (!entry?.success || !entry.data) throw new Error('Game not found on Steam');
+
+  const details = entry.data;
+  return {
+    name: details.name,
+    headerImage: details.header_image,
+    releaseDate: details.release_date?.date,
+    genres: (details.genres ?? []).map(g => g.description),
+  };
+}
+
 const manifestCache: Partial<{
   query: string;
-  searchMode: SearchMode;
   source: ManifestSource;
   dropdownOpen: boolean;
   dropdownItems: { name: string; id: string }[];
@@ -134,7 +167,6 @@ const manifestCache: Partial<{
 
 export default function ManifestPage() {
   const [query, setQuery] = useState(() => manifestCache.query ?? '');
-  const [searchMode, setSearchMode] = useState<SearchMode>(() => manifestCache.searchMode ?? 'title');
   const [source, setSource] = useState<ManifestSource>(() => manifestCache.source ?? 'ManifestHub2');
   const [dropdownOpen, setDropdownOpen] = useState(() => manifestCache.dropdownOpen ?? false);
   const [dropdownItems, setDropdownItems] = useState<{ name: string; id: string }[]>(() => manifestCache.dropdownItems ?? []);
@@ -145,9 +177,23 @@ export default function ManifestPage() {
   const [dlLoading, setDlLoading] = useState(() => manifestCache.dlLoading ?? false);
 
   const stateRef = useRef(manifestCache);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    stateRef.current = { query, searchMode, source, dropdownOpen, dropdownItems, dropdownMsg, detail, dlStatus, dlLoading };
+    if (!dropdownOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [dropdownOpen]);
+
+  useEffect(() => {
+    stateRef.current = { query, source, dropdownOpen, dropdownItems, dropdownMsg, detail, dlStatus, dlLoading };
   });
 
   useEffect(() => {
@@ -156,28 +202,61 @@ export default function ManifestPage() {
     };
   }, []);
 
-  const doSearch = useCallback(async (q: string, mode: SearchMode) => {
+  const doSearch = useCallback(async (q: string) => {
     setLoading(true);
     setDropdownOpen(true);
     setDropdownMsg('Searching…');
     setDropdownItems([]);
     try {
-      const params = new URLSearchParams({
-        q,
-        limit: '8',
-        appid: String(mode === 'appid'),
+      const isNumeric = /^\d+$/.test(q);
+
+      const storeRequest = fetch(
+        `${STEAM_API}/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=US`
+      ).then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<SteamStoreSearchResponse>;
       });
-      const res = await fetch(`${API_URL}/api/search?${params.toString()}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const games: Game[] = Array.isArray(data) ? data : data.results ?? data.games ?? data.data ?? [];
-      if (!games.length) {
-        setDropdownMsg(mode === 'appid' ? 'No games found for this App ID.' : 'No games found.');
+
+      const appRequest = isNumeric
+        ? fetch(
+            `${STEAM_API}/appdetails?appids=${encodeURIComponent(q)}&cc=us&l=en`
+          ).then(res => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json() as Promise<SteamAppDetailsResponse>;
+          })
+        : Promise.resolve(null);
+
+      const [storeResult, appResult] = await Promise.allSettled([storeRequest, appRequest]);
+
+      if (storeResult.status === 'rejected' && appResult.status === 'rejected') {
+        throw storeResult.reason;
+      }
+
+      const games: { name: string; id: string }[] = [];
+
+      if (appResult.status === 'fulfilled' && appResult.value) {
+        const entry = appResult.value[q];
+        if (entry?.success && entry.data?.name) {
+          games.push({ name: entry.data.name, id: q });
+        }
+      }
+
+      if (storeResult.status === 'fulfilled') {
+        games.push(
+          ...(storeResult.value.items ?? [])
+            .filter(item => item.type === 'app' && item.name != null && item.id != null)
+            .map(item => ({ name: item.name as string, id: String(item.id) }))
+        );
+      }
+
+      const uniqueGames = games
+        .filter((game, index) => games.findIndex(g => g.id === game.id) === index)
+        .slice(0, 8);
+
+      if (!uniqueGames.length) {
+        setDropdownMsg('No games found.');
       } else {
-        setDropdownItems(games.map(g => ({
-          name: g.game_name ?? g.name ?? 'Unknown',
-          id: String(g.game_id ?? g.app_id ?? g.appid ?? ''),
-        })));
+        setDropdownItems(uniqueGames);
         setDropdownMsg('');
       }
     } catch (err: any) {
@@ -188,21 +267,12 @@ export default function ManifestPage() {
   }, []);
 
   const handleInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
-    const val = searchMode === 'appid' ? raw.replace(/[^0-9]/g, '') : raw;
-    setQuery(val);
+    setQuery(e.target.value);
     setDropdownOpen(false);
   };
 
   const runSearch = () => {
     const q = query.trim();
-
-    if (searchMode === 'title' && /^\d+$/.test(q)) {
-      setDropdownOpen(true);
-      setDropdownItems([]);
-      setDropdownMsg('Title search only accepts game titles. Switch to "App ID" to search by ID.');
-      return;
-    }
 
     if (q.length < 3) {
       setDropdownOpen(true);
@@ -211,16 +281,7 @@ export default function ManifestPage() {
       return;
     }
 
-    doSearch(q, searchMode);
-  };
-
-  const switchSearchMode = (mode: SearchMode) => {
-    if (mode === searchMode) return;
-    setSearchMode(mode);
-    setQuery('');
-    setDropdownOpen(false);
-    setDropdownItems([]);
-    setDropdownMsg('');
+    doSearch(q);
   };
 
   const selectGame = async (appId: string, name: string) => {
@@ -239,7 +300,7 @@ export default function ManifestPage() {
 
     const [statusRes, steamRes] = await Promise.allSettled([
       fetch(`${API_URL}/api/status/${appId}`).then(r => r.ok ? r.json() as Promise<StatusResult> : Promise.reject(`HTTP ${r.status}`)),
-      fetch(`${API_URL}/api/steam/${appId}`).then(r => r.ok ? r.json() as Promise<SteamResult> : Promise.reject(`HTTP ${r.status}`)),
+      fetchSteamDetails(appId),
     ]);
 
     let bannerUrl: string | null = null;
@@ -263,10 +324,11 @@ export default function ManifestPage() {
 
     if (statusRes.status === 'fulfilled') {
       const s = statusRes.value;
-      const exists = s.exists ?? s.available ?? true;
+      const notFound = (s.status ?? '').toLowerCase() === 'not_found';
+      const exists = notFound ? false : (s.exists ?? s.available ?? true);
       const updating = s.update_in_progress ?? s.updating ?? false;
       const needsUpd = s.update_needed ?? false;
-      if (!exists) { status = 'missing'; statusText = 'Not found'; }
+      if (!exists) { status = 'missing'; statusText = 'Not available'; }
       else if (updating) { status = 'updating'; statusText = 'Updating…'; }
       else if (needsUpd) { status = 'updating'; statusText = 'Update needed'; }
       const bytes = s.file_size ?? s.size ?? null;
@@ -453,7 +515,7 @@ export default function ManifestPage() {
           </p>
         </div>
 
-        <div style={{ position: 'relative', marginBottom: 24 }}>
+        <div ref={searchRef} style={{ position: 'relative', marginBottom: 24 }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'stretch' }}>
             <div style={{ position: 'relative', flex: 1 }}>
               <svg
@@ -464,7 +526,6 @@ export default function ManifestPage() {
               </svg>
               <input
                 type="text"
-                inputMode={searchMode === 'appid' ? 'numeric' : 'text'}
                 value={query}
                 onChange={handleInput}
                 onKeyDown={e => {
@@ -473,9 +534,8 @@ export default function ManifestPage() {
                     runSearch();
                   }
                 }}
-                onBlur={() => setTimeout(() => setDropdownOpen(false), 150)}
                 onFocus={() => query.length >= 3 && dropdownItems.length > 0 && setDropdownOpen(true)}
-                placeholder={searchMode === 'appid' ? 'Search by App ID (e.g. 400), press Enter…' : 'Search by game title, press Enter…'}
+                placeholder="Search by game title or App ID…"
                 autoComplete="off"
                 style={{
                   width: '100%',
@@ -492,49 +552,36 @@ export default function ManifestPage() {
               />
             </div>
 
-            <div
-              role="group"
-              aria-label="Search by"
+            <button
+              type="button"
+              onClick={runSearch}
+              disabled={loading}
               style={{
-                display: 'flex',
                 flexShrink: 0,
-                background: 'rgba(26,29,39,0.8)',
-                border: '1.5px solid rgba(42,45,62,0.8)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                border: 'none',
                 borderRadius: 12,
-                padding: 4,
-                gap: 2,
+                padding: '0 22px',
+                fontSize: 14,
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                color: '#fff',
+                background: loading ? 'rgba(168,85,247,0.4)' : '#A855F7',
+                cursor: loading ? 'not-allowed' : 'pointer',
+                boxShadow: loading ? 'none' : '0 4px 20px rgba(168,85,247,0.3)',
+                transition: 'background 0.15s ease',
               }}
+              onMouseEnter={e => { if (!loading) e.currentTarget.style.background = '#9333EA'; }}
+              onMouseLeave={e => { if (!loading) e.currentTarget.style.background = '#A855F7'; }}
             >
-              {([
-                { value: 'title' as const, label: 'Title' },
-                { value: 'appid' as const, label: 'App ID' },
-              ]).map(opt => {
-                const active = searchMode === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => switchSearchMode(opt.value)}
-                    aria-pressed={active}
-                    style={{
-                      border: 'none',
-                      borderRadius: 9,
-                      padding: '0 14px',
-                      fontSize: 13,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      color: active ? '#fff' : '#9CA3AF',
-                      background: active ? '#A855F7' : 'transparent',
-                      boxShadow: active ? '0 2px 12px rgba(168,85,247,0.35)' : 'none',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+              <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+              </svg>
+              Search
+            </button>
           </div>
 
           {loading && (

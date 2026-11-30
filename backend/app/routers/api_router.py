@@ -1,33 +1,14 @@
 import httpx
 from typing import Literal
 from fastapi import APIRouter, Header, Depends, HTTPException, Query
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
-from app.dependencies import get_db
-from app.services.steam_service import search_game, get_steam_game_data, get_hubcap_game_status
+from app.dependencies import get_db, get_hubcap_game_status
 from app.services.manifest_service import download_manifest
 from app.services.depot_service import download_manifesthub2_depot
 
 router = APIRouter(prefix="/api",tags=["API"])
-
-@router.get("/search")
-async def search(
-    q: str = Query(..., min_length=3),
-    limit: int = Query(20, ge=1, le=100),
-    appid: bool = False,
-    db: Session = Depends(get_db),
-):
-
-    response = await search_game(db, q, limit, appid)
-
-    if response.status_code == 200:
-        return response.json()
-
-    raise HTTPException(
-        response.status_code,
-        "Search failed."
-    )
 
 @router.get("/status/{app_id}")
 async def manifest_status(
@@ -50,34 +31,6 @@ async def manifest_status(
         response.status_code,
         "Failed to fetch manifest status."
     )
-
-@router.get("/steam/{app_id}")
-async def get_steam_details(app_id: str):
-    try:
-        game_data = await get_steam_game_data(app_id)
-    except httpx.HTTPStatusError as e:
-        raise HTTPException(
-            status_code=e.response.status_code,
-            detail=f"Steam API error: {e.response.text}",
-        )
-    except httpx.RequestError as e:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Failed to reach Steam: {str(e)}",
-        )
-
-    if game_data is None:
-        raise HTTPException(status_code=404, detail="Game not found on Steam")
-
-    return JSONResponse(content={
-        "name":        game_data.get("name"),
-        "headerImage": game_data.get("header_image"),
-        "releaseDate": game_data.get("release_date", {}).get("date"),
-        "genres":      [g["description"] for g in game_data.get("genres", [])],
-        "description": game_data.get("short_description"),
-        "developers":  game_data.get("developers", []),
-        "publishers":  game_data.get("publishers", []),
-    })
 
 #GET
 #/api/manifest/{app_id}?source=hubcap|ManifestHub2

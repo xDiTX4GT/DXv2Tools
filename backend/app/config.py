@@ -11,8 +11,6 @@ ADMIN_API_KEY = os.getenv("ADMIN_API_KEY")
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 
-STEAM_API = "https://store.steampowered.com/api/appdetails"
-
 HUBCAP_API = "https://hubcapmanifest.com/api/v1"
 RYUU2_REFERER = "https://generator.ryuu.lol"
 

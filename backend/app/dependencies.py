@@ -1,6 +1,10 @@
 import secrets
+import httpx
+from datetime import datetime, timezone
+from sqlalchemy.orm import Session
 from app.database import SessionLocal
-from app.config import ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD
+from app.models import AppSetting
+from app.config import ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD, HUBCAP_API
 
 def get_db():
     db = SessionLocal()
@@ -17,3 +21,35 @@ def verify_admin_credentials(username: str, password: str) -> bool:
     password_ok = secrets.compare_digest(password, ADMIN_PASSWORD)
 
     return username_ok and password_ok
+
+def get_setting(db: Session, key: str) -> AppSetting | None:
+    return db.query(AppSetting).filter(AppSetting.key == key).first()
+
+def set_setting(db: Session, key: str, value: str) -> AppSetting:
+    setting = get_setting(db, key)
+
+    if setting is None:
+        setting = AppSetting(key=key, value=value)
+        db.add(setting)
+    else:
+        setting.value = value
+        setting.updated_at = datetime.now(timezone.utc)
+
+    db.commit()
+    db.refresh(setting)
+    return setting
+
+async def get_hubcap_game_status(db: Session, app_id: int):
+    from app.services.authorization_service import get_hubcap_api_key
+
+    hubcap_api_key = get_hubcap_api_key(db)
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.get(
+            f"{HUBCAP_API}/status/{app_id}",
+            headers={
+                "Authorization": f"Bearer {hubcap_api_key}"
+            }
+        )
+
+        return response
