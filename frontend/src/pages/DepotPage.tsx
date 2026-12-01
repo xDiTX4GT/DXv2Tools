@@ -8,7 +8,6 @@ export default function DepotPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Load API Key dari localStorage
   useEffect(() => {
     const savedKey = localStorage.getItem("depot_api_key");
 
@@ -17,7 +16,6 @@ export default function DepotPage() {
     }
   }, []);
 
-  // Simpan API Key otomatis
   const handleApiKeyChange = (value: string) => {
     setApiKey(value);
     localStorage.setItem("depot_api_key", value);
@@ -50,10 +48,8 @@ export default function DepotPage() {
         );
       }
 
-      // Ambil file dari response
       const blob = await response.blob();
 
-      // Ambil nama file dari Content-Disposition
       const disposition = response.headers.get("Content-Disposition");
 
       let filename = `${depotId}_${manifestId}.manifest`;
@@ -68,7 +64,6 @@ export default function DepotPage() {
         }
       }
 
-      // Trigger download
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
 
@@ -93,75 +88,163 @@ export default function DepotPage() {
     }
   };
 
+  const inputStyle = {
+    width: "100%",
+    background: "rgba(26,29,39,0.8)",
+    border: "1.5px solid rgba(42,45,62,0.8)",
+    borderRadius: 12,
+    padding: "15px 16px",
+    fontSize: 15,
+    color: "#FAFAFA",
+    outline: "none",
+    transition: "border-color 0.2s",
+  };
+
+  const labelStyle: React.CSSProperties = {
+    fontSize: 10,
+    fontWeight: 600,
+    letterSpacing: "0.08em",
+    textTransform: "uppercase",
+    color: "#9CA3AF",
+    marginBottom: 8,
+    display: "block",
+  };
+
+  const success = message === "Download berhasil!";
+  const isError = message !== "" && !success;
+
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-xl">
+    <div style={{
+      paddingTop: 64,
+      minHeight: "100vh",
+      display: "flex",
+      flexDirection: "column",
+    }}>
+      <div style={{
+        width: "100%",
+        padding: "30px 24px 0px",
+        textAlign: "center",
+      }}>
+        <h1 style={{ fontSize: "clamp(24px, 4vw, 36px)", fontWeight: 700, color: "#FFFFFF", letterSpacing: "-0.02em", marginBottom: 10 }}>
+          Depot Downloader
+        </h1>
+        <p style={{ fontSize: 15, color: "#9CA3AF", maxWidth: 480, margin: "0 auto" }}>
+          Download the manifest using the Steam Manifest API
+        </p>
+      </div>
 
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">
-            Depot Downloader
-          </h1>
-          <p className="mt-1 text-sm text-gray-400">
-            Download manifest menggunakan Depot API.
-          </p>
-        </div>
+      <div style={{ width: "100%", maxWidth: 600, margin: "0 auto", padding: "48px 24px 80px" }}>
+        <div style={{
+          background: "rgba(17,24,39,0.7)",
+          border: "1.5px solid rgba(42,45,62,0.8)",
+          borderRadius: 16,
+          padding: 24,
+          display: "flex",
+          flexDirection: "column",
+          gap: 18,
+        }}>
 
-        <div className="space-y-4">
+          <a style={{ marginTop: 8, fontSize: 12, textAlign: "center", color: "#9CA3AF" }}>
+            Get Depot ID & ManifestID on SteamDB <a href="https://steamdb.info" target="_blank" rel="noopener noreferrer" style={{color: "#A855F7",fontWeight: 600,textDecoration: "none",}}>SteamDB</a>.
+          </a>
 
           <div>
-            <label className="mb-2 block text-sm text-gray-300">
-              Depot ID
-            </label>
+            <label style={labelStyle}>Depot ID</label>
             <input
-              type="number"
+              type="text"
+              inputMode="numeric"
               value={depotId}
-              onChange={(e) => setDepotId(e.target.value)}
+              onChange={(e) => setDepotId(e.target.value.replace(/\D/g, ""))}
               placeholder="Enter Depot ID"
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-4 py-3 text-white outline-none focus:border-blue-500"
+              style={inputStyle}
+              onFocus={(e) => (e.currentTarget.style.borderColor = "#A855F7")}
+              onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(42,45,62,0.8)")}
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm text-gray-300">
-              Manifest ID
-            </label>
+            <label style={labelStyle}>ManifestID</label>
             <input
-              type="number"
+              type="text"
+              inputMode="numeric"
               value={manifestId}
-              onChange={(e) => setManifestId(e.target.value)}
+              onChange={(e) => setManifestId(e.target.value.replace(/\D/g, ""))}
               placeholder="Enter Manifest ID"
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-4 py-3 text-white outline-none focus:border-blue-500"
+              style={inputStyle}
+              onFocus={(e) => (e.currentTarget.style.borderColor = "#A855F7")}
+              onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(42,45,62,0.8)")}
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm text-gray-300">
-              Depot API Key
-            </label>
+            <label style={labelStyle}>API Key</label>
             <input
               type="password"
               value={apiKey}
               onChange={(e) => handleApiKeyChange(e.target.value)}
               placeholder="Enter Depot API Key"
-              className="w-full rounded-lg border border-gray-700 bg-gray-800 px-4 py-3 text-white outline-none focus:border-blue-500"
+              style={inputStyle}
+              onFocus={(e) => (e.currentTarget.style.borderColor = "#A855F7")}
+              onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(42,45,62,0.8)")}
             />
-            <p className="mt-1 text-xs text-gray-500">
-              API Key disimpan secara lokal di browser.
+            <p style={{ marginTop: 8, fontSize: 12, color: "#9CA3AF" }}>
+              Get an API key from <a href="https://manifesthub2.filegear-sg.me" target="_blank" rel="noopener noreferrer" style={{color: "#A855F7",fontWeight: 600,textDecoration: "none",}}>HERE</a>.
             </p>
           </div>
 
           <button
             onClick={handleDownload}
             disabled={loading}
-            className="w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{
+              width: "100%",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              border: "none",
+              borderRadius: 10,
+              padding: "14px",
+              fontSize: 14,
+              fontWeight: 600,
+              color: "#fff",
+              background: loading ? "rgba(168,85,247,0.4)" : "#A855F7",
+              cursor: loading ? "not-allowed" : "pointer",
+              boxShadow: loading ? "none" : "0 4px 20px rgba(168,85,247,0.3)",
+              transition: "background 0.15s ease",
+            }}
+            onMouseEnter={(e) => { if (!loading) e.currentTarget.style.background = "#9333EA"; }}
+            onMouseLeave={(e) => { if (!loading) e.currentTarget.style.background = "#A855F7"; }}
           >
-            {loading ? "Downloading..." : "Download Manifest"}
+            {loading ? (
+              <>
+                <span style={{
+                  width: 14, height: 14, border: "2px solid rgba(255,255,255,0.3)",
+                  borderTopColor: "#fff", borderRadius: "50%",
+                  animation: "spin 0.6s linear infinite", display: "inline-block",
+                }} />
+                <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+                Downloading…
+              </>
+            ) : (
+              <>
+                <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                Download Manifest
+              </>
+            )}
           </button>
 
           {message && (
-            <div className="rounded-lg bg-gray-800 p-3 text-sm text-gray-300">
-              {message}
-            </div>
+            <p style={{
+              fontSize: 13,
+              textAlign: "center",
+              color: success ? "#22C55E" : isError ? "#EF4444" : "#9CA3AF",
+            }}>
+              {success ? "✓ " : isError ? "✗ " : ""}{message}
+            </p>
           )}
 
         </div>
