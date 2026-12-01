@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { consumeAuthCallback, refreshUser } from "../auth";
-import { navigate } from "../router";
 
 const ERROR_MESSAGES: Record<string, string> = {
   access_denied: "You cancelled the Discord login.",
@@ -19,13 +18,17 @@ function readCallbackError(): string | null {
   return ERROR_MESSAGES[callbackError] ?? `Login failed: ${callbackError}`;
 }
 
+function goHome() {
+  window.location.replace("/");
+}
+
 export default function AuthCallbackPage() {
   const [error] = useState<string | null>(readCallbackError);
 
   useEffect(() => {
     if (error) return;
 
-    refreshUser().finally(() => navigate("home"));
+    refreshUser().finally(goHome);
   }, [error]);
 
   return (
@@ -46,7 +49,7 @@ export default function AuthCallbackPage() {
           <p style={{ fontSize: 15, color: "#EF4444", maxWidth: 420 }}>{error}</p>
           <button
             type="button"
-            onClick={() => navigate("home")}
+            onClick={goHome}
             style={{
               background: "#A855F7",
               color: "#fff",

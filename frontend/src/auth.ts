@@ -128,11 +128,23 @@ export async function logout() {
   }
 }
 
-export function consumeAuthCallback(): string | null {
+function readHashParams(): URLSearchParams {
   const hash = window.location.hash.startsWith("#")
     ? window.location.hash.slice(1)
     : window.location.hash;
-  const params = new URLSearchParams(hash);
+  return new URLSearchParams(hash);
+}
+
+export function isAuthCallbackLocation(): boolean {
+  if (window.location.pathname === "/auth/callback") {
+    return true;
+  }
+
+  return readHashParams().get("auth_callback") === "1";
+}
+
+export function consumeAuthCallback(): string | null {
+  const params = readHashParams();
   const token = params.get("token");
   const error = params.get("error");
 

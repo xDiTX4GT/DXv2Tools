@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/auth", tags=["Auth"])
 
 def _frontend_redirect(token: str | None = None, error: str | None = None) -> str:
     base = FRONTEND_URL.rstrip("/")
-    params: dict[str, str] = {}
+    params: dict[str, str] = {"auth_callback": "1"}
 
     if token:
         params["token"] = token
@@ -21,8 +21,7 @@ def _frontend_redirect(token: str | None = None, error: str | None = None) -> st
     if error:
         params["error"] = error
 
-    fragment = f"#{urlencode(params)}" if params else ""
-    return f"{base}/auth/callback{fragment}"
+    return f"{base}/#{urlencode(params)}"
 
 
 @router.get("/discord/login")

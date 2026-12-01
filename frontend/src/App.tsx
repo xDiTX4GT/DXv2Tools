@@ -9,7 +9,7 @@ import FixesPage from "./pages/FixesPage";
 import Admin from "./pages/AdminPage";
 import Api from "./pages/ApiPage"
 import AuthCallbackPage from "./pages/AuthCallbackPage";
-import { refreshUser } from "./auth";
+import { isAuthCallbackLocation, refreshUser } from "./auth";
 import { getPageFromPath, navigate } from "./router";
 
 export default function App() {
@@ -29,14 +29,16 @@ export default function App() {
     refreshUser();
   }, []);
 
+  const showAuthCallback = currentPage === 'auth' || isAuthCallbackLocation();
+
 return (
     <>
-      {currentPage === 'admin' ? (
+      {showAuthCallback ? (
+        <AuthCallbackPage />
+      ) : currentPage === 'admin' ? (
         <Admin />
       ) : currentPage === 'api' ? (
         <Api />
-      ) : currentPage === 'auth' ? (
-        <AuthCallbackPage />
       ) : (
         <>
           <Navbar currentPage={currentPage} onNavigate={navigate} />
