@@ -9,11 +9,11 @@ from app import models
 from app.routers.admin_router import router as admin_router
 from app.routers.api_router import router as api_router
 from app.routers.auth_router import router as auth_router
-from app.routers.bot_router import router as bot_router
 
 models.Base.metadata.create_all(bind=engine)
 
 app= FastAPI ()
+
 app.state.limiter = limiter
 @app.exception_handler(RateLimitExceeded)
 async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
@@ -43,5 +43,3 @@ app.include_router(admin_router)
 app.include_router(auth_router)
 
 app.include_router(api_router)
-
-app.include_router(bot_router)

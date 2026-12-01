@@ -1,9 +1,11 @@
 import secrets
 import httpx
+import logging
 from datetime import datetime, timezone
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
-from app.database import SessionLocal
+from sqlalchemy import text
+from app.database import SessionLocal, engine
 from app.models import AppSetting, User
 from app.config import ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD, HUBCAP_API
 
@@ -90,3 +92,13 @@ async def get_hubcap_game_status(db: Session, app_id: int):
         )
 
         return response
+
+logger = logging.getLogger(__name__)
+def database_is_reachable() -> bool:
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        logger.exception("Database health check failed")
+        return False

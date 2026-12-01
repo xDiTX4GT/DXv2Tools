@@ -1,13 +1,13 @@
 import asyncio
-import logging
 import httpx
+from datetime import datetime, timezone
 from typing import Literal
 from fastapi import APIRouter, Header, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
 from app.config import DOWNLOAD_DAILY_LIMIT
-from app.dependencies import get_db, get_hubcap_game_status, get_current_user
+from app.dependencies import get_db, get_hubcap_game_status, get_current_user, database_is_reachable, logger
 from app.models import User
 from app.services.auth_service import (
     quota_exceeded,
@@ -17,9 +17,25 @@ from app.services.auth_service import (
 from app.services.manifest_service import download_manifest
 from app.services.depot_service import download_manifesthub2_depot
 
-logger = logging.getLogger(__name__)
-
 router = APIRouter(prefix="/api",tags=["API"])
+
+@router.get("/health")
+async def health_check():
+    database_ok = await asyncio.to_thread(database_is_reachable)
+
+    payload = {
+        "status": "ok" if database_ok else "error",
+        "checks": {
+            "backend": "ok",
+            "database": "ok" if database_ok else "error",
+        },
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+    if not database_ok:
+        return JSONResponse(status_code=503, content=payload)
+
+    return payload
 
 @router.get("/status/{app_id}")
 async def manifest_status(
