@@ -1,18 +1,22 @@
-export type Page = 'home' | 'manifest' | 'fixes' | 'admin' | 'api';
+export type Page = 'home' | 'manifest' | 'depot' | 'fixes' | 'admin' | 'api' | 'auth';
 
 export const PAGE_PATHS: Record<Page, string> = {
   home: '/',
   manifest: '/manifest',
+  depot: '/depot',
   fixes: '/fixes',
   admin: '/admin',
   api: '/api',
+  auth: '/auth/callback',
 };
 
 export function getPageFromPath(path: string): Page {
   if (path === '/manifest') return 'manifest';
+  if (path === '/depot') return 'depot';
   if (path === '/fixes') return 'fixes';
   if (path === '/admin') return 'admin';
   if (path === '/api') return 'api';
+  if (path === '/auth/callback') return 'auth';
   return 'home';
 }
 

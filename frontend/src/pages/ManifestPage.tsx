@@ -1,5 +1,12 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { API_URL } from "../config";
+import {
+  getAuthState,
+  subscribeAuth,
+  getToken,
+  refreshUser,
+  startDiscordLogin,
+} from "../auth";
 
 const STEAM_API = '/steam-api';
 
@@ -115,12 +122,12 @@ function buildManifestFilename(appId: string, gameName: string): string {
 function unavailableManifestMessage(currentSource: ManifestSource): string {
   switch (currentSource) {
     case 'ManifestHub2':
-      return 'Manifest not available from DaRwiN. Try another source; Ex: Jeffrey.';
+      return 'Manifest not available from WoWo. Try another source; Ex: Jeffrey.';
     case 'ryuu':
       return 'Manifest not available from Jarwis. Try another source; Ex: Jeffrey.';
     case 'hubcap':
     default:
-      return 'Manifest not available from Jeffrey. Try another source; Ex: DaRwiN.';
+      return 'Manifest not available from Jeffrey. Try another source; Ex: WoWo.';
   }
 }
 
@@ -175,6 +182,9 @@ export default function ManifestPage() {
   const [detail, setDetail] = useState<DetailState | null>(() => manifestCache.detail ?? null);
   const [dlStatus, setDlStatus] = useState(() => manifestCache.dlStatus ?? '');
   const [dlLoading, setDlLoading] = useState(() => manifestCache.dlLoading ?? false);
+
+  const auth = useSyncExternalStore(subscribeAuth, getAuthState);
+  const user = auth.user;
 
   const stateRef = useRef(manifestCache);
   const searchRef = useRef<HTMLDivElement>(null);
@@ -349,13 +359,38 @@ export default function ManifestPage() {
   const handleDownload = async () => {
     if (!detail) return;
 
+    if (!user) {
+      startDiscordLogin();
+      return;
+    }
+
+    if (user.downloads_remaining <= 0) {
+      setDlStatus(`✗ Daily download limit reached (${user.daily_limit}/day). Try again tomorrow.`);
+      return;
+    }
+
     setDlLoading(true);
     setDlStatus(SOURCE_INFO[source].requestText);
 
-    try {
+    const requestUrl = `${API_URL}/api/manifest/${encodeURIComponent(detail.appId)}?source=${encodeURIComponent(source)}`;
+    const token = getToken();
+
+    const attemptDownload = async (): Promise<{ blob: Blob; filename: string } | null> => {
       const res = await fetch(
-        `${API_URL}/api/manifest/${encodeURIComponent(detail.appId)}?source=${encodeURIComponent(source)}`
+        requestUrl,
+        token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
       );
+
+      if (res.status === 401) {
+        setDlStatus('✗ Please login with Discord to download manifests.');
+        return null;
+      }
+
+      if (res.status === 429) {
+        setDlStatus(`✗ Daily download limit reached (${user.daily_limit}/day). Try again tomorrow.`);
+        refreshUser();
+        return null;
+      }
 
       if (!res.ok) {
         const text = await extractErrorMessage(res);
@@ -367,28 +402,55 @@ export default function ManifestPage() {
           lower.includes('failed to reach')
         ) {
           setDlStatus(`✗ ${unavailableManifestMessage(source)}`);
-          return;
+          return null;
         }
 
         throw new Error(`HTTP ${res.status} — ${text.slice(0, 120)}`);
       }
 
       const blob = await res.blob();
-      const filename = buildManifestFilename(detail.appId, detail.name);
+      return { blob, filename: buildManifestFilename(detail.appId, detail.name) };
+    };
 
-      const url = URL.createObjectURL(blob);
+    const isNetworkError = (err: unknown): boolean => {
+      if (err instanceof TypeError) return true;
+
+      const message = String((err as { message?: string } | null)?.message ?? '').toLowerCase();
+      return message.includes('failed to fetch') || message.includes('network');
+    };
+
+    try {
+      let result: { blob: Blob; filename: string } | null;
+
+      try {
+        result = await attemptDownload();
+      } catch (err) {
+        if (!isNetworkError(err)) throw err;
+
+        setDlStatus(SOURCE_INFO[source].requestText);
+        result = await attemptDownload();
+      }
+
+      if (!result) return;
+
+      const url = URL.createObjectURL(result.blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = filename;
+      anchor.download = result.filename;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      setDlStatus(`✓ Download started: ${filename}`);
+      setDlStatus(`✓ Download started: ${result.filename}`);
+      refreshUser();
     } catch (err: any) {
       const message = String(err?.message ?? 'Unknown error');
-      setDlStatus(`✗ ${message}`);
+      setDlStatus(
+        isNetworkError(err)
+          ? '✗ Koneksi terputus saat mengunduh. Silakan coba lagi.'
+          : `✗ ${message}`,
+      );
     } finally {
       setDlLoading(false);
     }
@@ -417,6 +479,9 @@ export default function ManifestPage() {
 
   const statusColors: Record<string, string> = { ok: '#22C55E', missing: '#EF4444', updating: '#eab308', loading: '#9CA3AF' };
   const statusBg: Record<string, string> = { ok: 'rgba(34,197,94,0.1)', missing: 'rgba(239,68,68,0.1)', updating: 'rgba(234,179,8,0.1)', loading: 'rgba(156,163,175,0.1)' };
+
+  const outOfQuota = !!user && user.downloads_remaining <= 0;
+  const canDownloadNow = !!detail && detail.canDownload && !dlLoading && !outOfQuota;
 
   return (
     <div style={{
@@ -454,7 +519,7 @@ export default function ManifestPage() {
             {([
               {
                 value: 'ManifestHub2' as const,
-                title: 'DaRwiN',
+                title: 'WoWo',
                 subtitle: 'Alternative',
               },
               {
@@ -580,7 +645,6 @@ export default function ManifestPage() {
               <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
                 <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
               </svg>
-              Search
             </button>
           </div>
 
@@ -732,53 +796,97 @@ export default function ManifestPage() {
             </div>
 
             <div style={{ padding: '16px 24px 24px', borderTop: '1px solid rgba(42,45,62,0.5)' }}>
-              <button
-                disabled={!detail.canDownload || dlLoading}
-                onClick={handleDownload}
-                style={{
-                  width: '100%',
-                  background: detail.canDownload && !dlLoading ? '#A855F7' : 'rgba(168,85,247,0.3)',
-                  color: '#fff',
-                  border: 'none', borderRadius: 10,
-                  padding: '14px',
-                  fontSize: 14, fontWeight: 600,
-                  cursor: detail.canDownload && !dlLoading ? 'pointer' : 'not-allowed',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                  transition: 'background 0.15s',
-                  boxShadow: detail.canDownload ? '0 4px 20px rgba(168,85,247,0.3)' : 'none',
-                }}
-                onMouseEnter={e => { if (detail.canDownload && !dlLoading) e.currentTarget.style.background = '#9333EA'; }}
-                onMouseLeave={e => { if (detail.canDownload && !dlLoading) e.currentTarget.style.background = '#A855F7'; }}
-              >
-                {dlLoading ? (
-                  <>
-                    <span style={{
-                      width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)',
-                      borderTopColor: '#fff', borderRadius: '50%',
-                      animation: 'spin 0.6s linear infinite', display: 'inline-block',
-                    }} />
-                    <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-                    Downloading…
-                  </>
-                ) : (
-                  <>
-                    <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                      <polyline points="7 10 12 15 17 10"/>
-                      <line x1="12" y1="15" x2="12" y2="3"/>
+              {!user ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <p style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', lineHeight: 1.5 }}>
+                    Login with Discord to download manifests. You get 3 downloads per day.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={startDiscordLogin}
+                    style={{
+                      width: '100%',
+                      background: '#5865F2',
+                      color: '#fff',
+                      border: 'none', borderRadius: 10,
+                      padding: '14px',
+                      fontSize: 14, fontWeight: 600,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                      boxShadow: '0 4px 20px rgba(88,101,242,0.35)',
+                      transition: 'background 0.15s',
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.background = '#4752C4')}
+                    onMouseLeave={e => (e.currentTarget.style.background = '#5865F2')}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 127.14 96.36" xmlns="http://www.w3.org/2000/svg">
+                      <path fill="#ffffff" d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
                     </svg>
-                    Download manifest via {SOURCE_INFO[source].name}
-                  </>
-                )}
-              </button>
+                    Login with Discord
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    disabled={!canDownloadNow}
+                    onClick={handleDownload}
+                    style={{
+                      width: '100%',
+                      background: canDownloadNow ? '#A855F7' : 'rgba(168,85,247,0.3)',
+                      color: '#fff',
+                      border: 'none', borderRadius: 10,
+                      padding: '14px',
+                      fontSize: 14, fontWeight: 600,
+                      cursor: canDownloadNow ? 'pointer' : 'not-allowed',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                      transition: 'background 0.15s',
+                      boxShadow: canDownloadNow ? '0 4px 20px rgba(168,85,247,0.3)' : 'none',
+                    }}
+                    onMouseEnter={e => { if (canDownloadNow) e.currentTarget.style.background = '#9333EA'; }}
+                    onMouseLeave={e => { if (canDownloadNow) e.currentTarget.style.background = '#A855F7'; }}
+                  >
+                    {dlLoading ? (
+                      <>
+                        <span style={{
+                          width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)',
+                          borderTopColor: '#fff', borderRadius: '50%',
+                          animation: 'spin 0.6s linear infinite', display: 'inline-block',
+                        }} />
+                        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+                        Downloading…
+                      </>
+                    ) : outOfQuota ? (
+                      'Daily limit reached'
+                    ) : (
+                      <>
+                        <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                          <polyline points="7 10 12 15 17 10"/>
+                          <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        Download manifest via {SOURCE_INFO[source].name}
+                      </>
+                    )}
+                  </button>
 
-              {dlStatus && (
-                <p style={{
-                  marginTop: 10, fontSize: 12, textAlign: 'center',
-                  color: dlStatus.startsWith('✓') ? '#22C55E' : dlStatus.startsWith('✗') ? '#EF4444' : '#9CA3AF',
-                }}>
-                  {dlStatus}
-                </p>
+                  <div style={{
+                    marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    gap: 10, fontSize: 12, color: '#9CA3AF',
+                  }}>
+                    <span>Logged in as {user.global_name || user.username}</span>
+                    <span style={{ color: outOfQuota ? '#EF4444' : '#22C55E', fontWeight: 600 }}>
+                      {user.downloads_remaining}/{user.daily_limit} downloads left today
+                    </span>
+                  </div>
+
+                  {dlStatus && (
+                    <p style={{
+                      marginTop: 10, fontSize: 12, textAlign: 'center',
+                      color: dlStatus.startsWith('✓') ? '#22C55E' : dlStatus.startsWith('✗') ? '#EF4444' : '#9CA3AF',
+                    }}>
+                      {dlStatus}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </div>

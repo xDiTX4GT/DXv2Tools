@@ -1,9 +1,10 @@
 import secrets
 import httpx
 from datetime import datetime, timezone
+from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
-from app.models import AppSetting
+from app.models import AppSetting, User
 from app.config import ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD, HUBCAP_API
 
 def get_db():
@@ -12,6 +13,42 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def get_bearer_token(authorization: str | None = Header(default=None)) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(
+            status_code=401,
+            detail="Login with Discord is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token = authorization.split(" ", 1)[1].strip()
+
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Login with Discord is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return token
+
+def get_current_user(
+    token: str = Depends(get_bearer_token),
+    db: Session = Depends(get_db),
+) -> User:
+    from app.services.auth_service import get_user_by_token
+
+    user = get_user_by_token(db, token)
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Session is invalid or expired. Please login again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return user
 
 def verify_admin_credentials(username: str, password: str) -> bool:
     if ADMIN_USERNAME is None or ADMIN_PASSWORD is None or ADMIN_API_KEY is None:

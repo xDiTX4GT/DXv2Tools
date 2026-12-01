@@ -1,12 +1,23 @@
+import asyncio
+import logging
 import httpx
 from typing import Literal
 from fastapi import APIRouter, Header, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
-from app.dependencies import get_db, get_hubcap_game_status
+from app.config import DOWNLOAD_DAILY_LIMIT
+from app.dependencies import get_db, get_hubcap_game_status, get_current_user
+from app.models import User
+from app.services.auth_service import (
+    quota_exceeded,
+    record_download_in_new_session,
+    downloads_remaining,
+)
 from app.services.manifest_service import download_manifest
 from app.services.depot_service import download_manifesthub2_depot
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api",tags=["API"])
 
@@ -34,13 +45,23 @@ async def manifest_status(
 
 #GET
 #/api/manifest/{app_id}?source=hubcap|ManifestHub2
-#Download a game manifest ZIP file. Counts toward your daily usage (hubcap only).
+#Download a game manifest ZIP file. Requires Discord login and counts toward the daily limit.
 @router.get("/manifest/{app_id}")
 async def download_manifest_endpoint(
     app_id: int,
     source: Literal["hubcap", "ryuu", "ManifestHub2"] = Query("ManifestHub2"),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if quota_exceeded(db, user.id):
+        raise HTTPException(
+            status_code=429,
+            detail=(
+                f"Daily download limit reached ({DOWNLOAD_DAILY_LIMIT}/day). "
+                "Please try again tomorrow."
+            ),
+        )
+
     try:
         client, response = await download_manifest(db, app_id, source)
 
@@ -79,7 +100,12 @@ async def download_manifest_endpoint(
             f"Failed to download manifest from {source}."
         )
 
-    headers = {}
+    remaining_before = downloads_remaining(db, user.id)
+
+    headers = {
+        "x-downloads-remaining": str(max(0, remaining_before - 1)),
+        "x-downloads-limit": str(DOWNLOAD_DAILY_LIMIT),
+    }
 
     for header in (
         "content-type",
@@ -90,12 +116,50 @@ async def download_manifest_endpoint(
         if header in response.headers:
             headers[header] = response.headers[header]
 
-        return StreamingResponse(
-            response.aiter_raw(),
-            status_code=response.status_code,
-            headers=headers,
-            background=BackgroundTask(client.aclose),
-        )
+    async def stream_body():
+        try:
+            async for chunk in response.aiter_raw():
+                yield chunk
+        except (asyncio.CancelledError, httpx.HTTPError, OSError):
+            raise
+        else:
+            try:
+                await asyncio.to_thread(
+                    record_download_in_new_session,
+                    user.id,
+                    app_id,
+                    source,
+                )
+            except Exception:
+                logger.exception("Failed to record download for user %s", user.id)
+        finally:
+            try:
+                await response.aclose()
+            except Exception:
+                pass
+            try:
+                await client.aclose()
+            except Exception:
+                pass
+
+    body_iterator = stream_body()
+
+    async def cleanup():
+        try:
+            await body_iterator.aclose()
+        except Exception:
+            pass
+        try:
+            await client.aclose()
+        except Exception:
+            pass
+
+    return StreamingResponse(
+        body_iterator,
+        status_code=response.status_code,
+        headers=headers,
+        background=BackgroundTask(cleanup),
+    )
 
 @router.get("/depot/{depot_id}/{manifest_id}")
 async def download_depot_endpoint(
@@ -145,9 +209,9 @@ async def download_depot_endpoint(
         if header in response.headers:
             headers[header] = response.headers[header]
 
-        return StreamingResponse(
-            response.aiter_raw(),
-            status_code=response.status_code,
-            headers=headers,
-            background=BackgroundTask(client.aclose),
-        )
+    return StreamingResponse(
+        response.aiter_raw(),
+        status_code=response.status_code,
+        headers=headers,
+        background=BackgroundTask(client.aclose),
+    )

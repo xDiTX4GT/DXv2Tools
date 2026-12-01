@@ -7,3 +7,12 @@ class AdminLoginRequest(BaseModel):
 class AdminLoginResponse(BaseModel):
     api_key: str
     username: str
+
+class DiscordUserResponse(BaseModel):
+    discord_id: str
+    username: str
+    global_name: str | None = None
+    avatar_url: str | None = None
+    downloads_today: int
+    daily_limit: int
+    downloads_remaining: int

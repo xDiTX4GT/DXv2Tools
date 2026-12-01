@@ -1,9 +1,153 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { type Page, getPathFromPage } from "../router";
+import {
+  getAuthState,
+  subscribeAuth,
+  startDiscordLogin,
+  logout,
+} from "../auth";
 
 interface NavbarProps {
   currentPage: Page;
   onNavigate: (page: Page) => void;
+}
+
+function DiscordIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 127.14 96.36"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        fill="#ffffff"
+        d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"
+      />
+    </svg>
+  );
+}
+
+function UserMenu({ fullWidth = false }: { fullWidth?: boolean }) {
+  const auth = useSyncExternalStore(subscribeAuth, getAuthState);
+  const user = auth.user;
+
+  if (auth.loading && !user) {
+    return null;
+  }
+
+  if (!user) {
+    return (
+      <button
+        type="button"
+        onClick={startDiscordLogin}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 8,
+          width: fullWidth ? "100%" : undefined,
+          background: "#5865F2",
+          color: "#fff",
+          border: "none",
+          borderRadius: 8,
+          padding: "9px 14px",
+          fontSize: 13,
+          fontWeight: 600,
+          boxShadow: "0 4px 16px rgba(88,101,242,0.35)",
+        }}
+        onMouseEnter={(e) => (e.currentTarget.style.background = "#4752C4")}
+        onMouseLeave={(e) => (e.currentTarget.style.background = "#5865F2")}
+      >
+        <DiscordIcon size={16} />
+        Login with Discord
+      </button>
+    );
+  }
+
+  const displayName = user.global_name || user.username;
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: fullWidth ? "space-between" : undefined,
+        gap: 10,
+        width: fullWidth ? "100%" : undefined,
+        padding: fullWidth ? "8px 0" : "5px 8px 5px 5px",
+        borderRadius: 999,
+        background: "rgba(255,255,255,0.05)",
+        border: "1px solid rgba(255,255,255,0.1)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        {user.avatar_url ? (
+          <img
+            src={user.avatar_url}
+            alt={displayName}
+            width={28}
+            height={28}
+            style={{ borderRadius: "50%", display: "block", flexShrink: 0 }}
+          />
+        ) : (
+          <span
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: "50%",
+              background: "#5865F2",
+              color: "#fff",
+              fontSize: 13,
+              fontWeight: 700,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            {displayName.charAt(0).toUpperCase()}
+          </span>
+        )}
+        <div style={{ minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              color: "#FAFAFA",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              maxWidth: 130,
+            }}
+          >
+            {displayName}
+          </div>
+          <div style={{ fontSize: 10, color: "#9CA3AF", whiteSpace: "nowrap" }}>
+            {user.downloads_remaining}/{user.daily_limit} downloads left today
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          void logout();
+        }}
+        style={{
+          background: "none",
+          border: "1px solid rgba(239,68,68,0.4)",
+          color: "#EF4444",
+          borderRadius: 999,
+          padding: "4px 10px",
+          fontSize: 11,
+          fontWeight: 600,
+          flexShrink: 0,
+        }}
+      >
+        Logout
+      </button>
+    </div>
+  );
 }
 
 export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
@@ -12,6 +156,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
   const navLinks: { label: string; page: Page }[] = [
     { label: "Home", page: "home" },
     { label: "Manifest Downloader", page: "manifest" },
+    { label: "Depot Downloader", page: "depot" },
     { label: "Fixes / Support", page: "fixes" },
   ];
 
@@ -111,6 +256,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
               {label}
             </a>
           ))}
+          <UserMenu />
           <a
             href="https://discord.gg/uewY5Jph2b"
             target="_blank"
@@ -238,6 +384,9 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
               {label}
             </a>
           ))}
+          <div style={{ padding: "8px 0" }}>
+            <UserMenu fullWidth />
+          </div>
           <a
             href="https://discord.gg/uewY5Jph2b"
             target="_blank"

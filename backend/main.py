@@ -8,6 +8,7 @@ from app.limiter import limiter
 from app import models
 from app.routers.admin_router import router as admin_router
 from app.routers.api_router import router as api_router
+from app.routers.auth_router import router as auth_router
 from app.routers.bot_router import router as bot_router
 
 models.Base.metadata.create_all(bind=engine)
@@ -38,6 +39,8 @@ def favicon():
     return FileResponse(f"{BASE_DIR}/static/favicon.ico")
 
 app.include_router(admin_router)
+
+app.include_router(auth_router)
 
 app.include_router(api_router)
 
