@@ -209,7 +209,7 @@ const TEAM = [
     role: "CEO & Project Lead",
     image: "/img/xDITT4GT++.jpg",
     color: "#A855F7",
-    bio: "Leads the DiTXTools project, defines product direction, coordinates development, and oversees strategic decisions.",
+    bio: "Leads the DXv2Tools project, defines product direction, coordinates development, and oversees strategic decisions.",
   },
   {
     handle: "Wir",
@@ -325,7 +325,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             fontWeight: 400,
           }}
         >
-          DiTXTools provides fast, reliable utilities for downloading Steam
+          DXv2Tools provides fast, reliable utilities for downloading Steam
           manifests, applying game fixes.
         </p>
 

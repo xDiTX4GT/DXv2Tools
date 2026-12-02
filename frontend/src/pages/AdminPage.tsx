@@ -175,9 +175,9 @@ export default function AdminPage() {
       <div className="admin-page admin-login-page">
         <div className="admin-login-card">
           <div className="admin-login-brand">
-            <img src="/img/icoditx.png" alt="DiTXTools logo" />
+            <img src="/img/icoditx.png" alt="DXv2Tools logo" />
             <div>
-              <strong>DiTXTools</strong>
+              <strong>DXv2Tools</strong>
               <span>Admin Panel</span>
             </div>
           </div>
@@ -239,9 +239,9 @@ export default function AdminPage() {
     <div className="admin-page admin-shell">
       <aside className="admin-sidebar">
         <a className="admin-brand" href="/">
-          <img src="/img/icoditx.png" alt="DiTXTools logo" />
+          <img src="/img/icoditx.png" alt="DXv2Tools logo" />
           <span className="admin-brand-title">
-            <strong>DiTXTools</strong>
+            <strong>DXv2Tools</strong>
             <span>Admin Panel</span>
           </span>
         </a>

@@ -133,7 +133,7 @@ export default function Footer() {
           margin: 0,
         }}
       >
-        © 2026 DiTXTools. All rights reserved.
+        © 2026 DXv2Tools. All rights reserved.
       </p>
     </footer>
   );

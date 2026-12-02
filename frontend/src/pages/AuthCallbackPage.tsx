@@ -7,7 +7,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   missing_code: "Discord did not return an authorization code.",
   oauth_failed: "Could not complete the Discord login. Please try again.",
   not_in_guild:
-    "You must be a member of the DiTXTools Discord server before you can login and download manifests.",
+    "You must be a member of the DXv2Tools Discord server before you can login and download manifests.",
 };
 
 function readCallbackError(): string | null {

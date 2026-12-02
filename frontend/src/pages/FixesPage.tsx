@@ -1,28 +1,36 @@
 const fixes = [
   {
+    icon: "cloud",
+    title: "DXv2Tools App (Coming Soon)",
+    description:
+      "(Coming soon) A very fast and lightweight program that helps manage your game library and download manifests directly from within the application.",
+    // url: "",
+    // download: "",
+  },
+  {
     icon: "gear",
     title: "SteamTool Setup",
     description:
-      "Fast login, batch management, authorized login, game updates. Play genuine games with cloud saves, achievements, remote play, multiplayer, and workshop support. Drag & Manifest files to the steamtools icon. For lua files create lua folder on C:\\Program Files (x86)\\Steam\\config\\lua and place your lua files there if you using DiTXFixer.",
-    url: "https://steamtools.net/res/st-setup-1.8.30.exe",
-    download: "st-setup-1.8.30.exe",
+      "Fast login, batch management, authorized login, game updates. Play genuine games with cloud saves, achievements, remote play, multiplayer, and workshop support. Drag & Manifest files to the steamtools icon.",
+    url: "https://steamtools.net/res/st-setup.exe",
+    download: "st-setup.exe",
   },
   {
     icon: "wrench",
-    title: "DiTXFixer (Required)",
+    title: "DXv2Fixer (Required)",
     description:
       "Fix that will solve the problem of games disappearing, changing to purchase, no internet connection. Extract and copy dwmapi.dll, xinput1_4.dll and OpenSteamTool.dll to your Steam root directory. If there is still no internet connection, try placing the manifest in C:\\Program Files (x86)\\Steam\\depotcache.",
-    url: "https://github.com/madoiscool/BetterSteamTools/releases/download/v1.0.4/OpenSteamTool-v1.0.4-Release.zip",
-    download: "OpenSteamTool-v1.0.4-Release.zip",
+    url: "https://github.com/madoiscool/BetterSteamTools/releases/download/v1.1.1/OpenSteamTool-v1.1.1-Release.zip",
+    download: "OpenSteamTool-v1.1.1-Release.zip",
   },
-  {
-    icon: "cloud",
-    title: "Cloud Redirect (Clouds Save)",
-    description:
-      "What this tool does is redirect Steam Cloud requests for games that are injected to Google Drive/OneDrive/a local folder, including AutoCloud games. Everything is native inside the Steam Client, but the actual data is read/written to and from your cloud account. This was much harder to do than just redirecting read/write to an AppID that your account owns, but it was fun to make. It also is less likely to piss off Valve.",
-    url: "https://github.com/Selectively11/CloudRedirect/releases/download/v2.6.5/CloudRedirect.exe",
-    download: "CloudRedirect.exe",
-  }
+  // {
+  //   icon: "cloud",
+  //   title: "Cloud Redirect (Clouds Save)",
+  //   description:
+  //     "What this tool does is redirect Steam Cloud requests for games that are injected to Google Drive/OneDrive/a local folder, including AutoCloud games. Everything is native inside the Steam Client, but the actual data is read/written to and from your cloud account. This was much harder to do than just redirecting read/write to an AppID that your account owns, but it was fun to make. It also is less likely to piss off Valve.",
+  //   url: "https://github.com/Selectively11/CloudRedirect/releases/download/v2.6.5/CloudRedirect.exe",
+  //   download: "CloudRedirect.exe",
+  // }
 ];
 
 function FixCard({ icon, title, description, url, download }: (typeof fixes)[number]) {
@@ -174,7 +182,7 @@ export default function FixesPage() {
             margin: "0 auto",
           }}
         >
-          Patches and compatibility fixes for DiTXTools.
+          Patches and compatibility fixes for DXv2Tools.
         </p>
       </div>
 

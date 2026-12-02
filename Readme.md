@@ -1,10 +1,10 @@
-**DiTXToolsV2 is a manifest downloader project that aims to manage game libraries effectively.**
+**DXv2Tools is a manifest downloader project that aims to manage game libraries effectively.**
 
 <div style="text-align: center;">
-  <img src="https://ditxtools.vercel.app/img/pakgabenDX.png" style="width: 50%; max-width: 400px; height: auto;" alt="Deskripsi Gambar">
+  <img src="https://dxv2tools.vercel.app/img/pakgabenDX.png" style="width: 50%; max-width: 400px; height: auto;" alt="Deskripsi Gambar">
 </div>
 <div style="text-align: center;">
-  <img src="https://ditxtools.vercel.app/img/DiTXEpstein.png" style="width: 50%; max-width: 400px; height: auto;" alt="Deskripsi Gambar">
+  <img src="https://dxv2tools.vercel.app/img/DiTXEpstein.png" style="width: 50%; max-width: 400px; height: auto;" alt="Deskripsi Gambar">
 </div>
 
 **Stack:**
