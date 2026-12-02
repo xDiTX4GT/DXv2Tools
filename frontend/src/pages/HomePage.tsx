@@ -1,6 +1,41 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { API_URL } from "../config";
 import "./css/HomePage.css";
 type Page = "home" | "manifest" | "fixes";
+
+interface LibraryStats {
+  total_games?: number | string;
+  complete_editions?: number | string;
+  total_size?: number | string;
+}
+
+function formatCompact(value?: number | string): string {
+  if (value == null) return "—";
+  if (typeof value === "string") return value;
+
+  return new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+function formatNumber(value?: number | string): string {
+  if (value == null) return "—";
+  if (typeof value === "string") return value;
+
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
+function formatSize(value?: number | string): string {
+  if (value == null) return "—";
+  if (typeof value === "string") return value;
+
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 ** 2) return `${(value / 1024).toFixed(1)} KB`;
+  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(2)} MB`;
+
+  return `${(value / 1024 ** 3).toFixed(2)} GB`;
+}
 
 interface HomePageProps {
   onNavigate: (page: Page) => void;
@@ -193,6 +228,28 @@ const TEAM = [
 ];
 
 export default function HomePage({ onNavigate }: HomePageProps) {
+  const [libraryStats, setLibraryStats] = useState<LibraryStats | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch(`${API_URL}/api/library-stats`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<LibraryStats>;
+      })
+      .then((data) => {
+        if (!cancelled) setLibraryStats(data);
+      })
+      .catch(() => {
+        if (!cancelled) setLibraryStats(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <div style={{ paddingTop: 64, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       <section
@@ -388,9 +445,18 @@ export default function HomePage({ onNavigate }: HomePageProps) {
 
         <div className="stats-row">
           {[
-            { val: "127K+", label: "Total Games" },
-            { val: "12,945", label: "Complete Editions" },
-            { val: "31.9 GB", label: "DB Total Size" },
+            {
+              val: formatCompact(libraryStats?.total_games),
+              label: "Total Games",
+            },
+            {
+              val: formatNumber(libraryStats?.complete_editions),
+              label: "Complete Editions",
+            },
+            {
+              val: formatSize(libraryStats?.total_size),
+              label: "DB Total Size",
+            },
           ].map((s) => (
             <div
               key={s.label}
