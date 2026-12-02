@@ -2,10 +2,11 @@ import asyncio
 import httpx
 from datetime import datetime, timezone
 from typing import Literal
-from fastapi import APIRouter, Header, Depends, HTTPException, Query
+from fastapi import APIRouter, Header, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
+from app.limiter import limiter
 from app.config import DOWNLOAD_DAILY_LIMIT
 from app.dependencies import get_db, get_hubcap_game_status, get_current_user, database_is_reachable, logger
 from app.models import User
@@ -178,7 +179,9 @@ async def download_manifest_endpoint(
     )
 
 @router.get("/depot/{depot_id}/{manifest_id}")
+@limiter.limit("5/minute")
 async def download_depot_endpoint(
+    request: Request,
     depot_id: int,
     manifest_id: int,
     manifesthub2_depot_apikey: str = Header(...)

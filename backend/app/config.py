@@ -34,6 +34,8 @@ SESSION_TTL_DAYS = _int_env("SESSION_TTL_DAYS", 7)
 
 HUBCAP_API = "https://hubcapmanifest.com/api/v1"
 RYUU2_REFERER = "https://generator.ryuu.lol"
+RYUU2_USAGE_URL= "https://generator.ryuu.lol/api/download_count/1191376767169085453"
+RYUU2_USAGE_LIMIT = 50
 
 # MANIFEST SOURCE
 HUBCAP_MANIFEST_API = "https://hubcapmanifest.com/api/v1/manifest/{app_id}"

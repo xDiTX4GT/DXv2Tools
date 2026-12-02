@@ -61,6 +61,13 @@ def verify_admin_credentials(username: str, password: str) -> bool:
 
     return username_ok and password_ok
 
+def verify_admin_key(x_api_key: str = Header(...)):
+    if ADMIN_API_KEY is None or not secrets.compare_digest(x_api_key, ADMIN_API_KEY):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid API Key"
+        )
+
 def get_setting(db: Session, key: str) -> AppSetting | None:
     return db.query(AppSetting).filter(AppSetting.key == key).first()
 
