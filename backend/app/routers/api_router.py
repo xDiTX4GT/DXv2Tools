@@ -7,8 +7,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
 from app.limiter import limiter
-from app.config import DOWNLOAD_DAILY_LIMIT
-from app.dependencies import get_db, get_hubcap_game_status, get_current_user, database_is_reachable, logger
+from app.dependencies import get_db, get_hubcap_game_status, get_current_user, database_is_reachable, logger, get_hubcap_library_stats
 from app.models import User
 from app.services.auth_service import (
     quota_exceeded,
@@ -17,6 +16,7 @@ from app.services.auth_service import (
 )
 from app.services.manifest_service import download_manifest
 from app.services.depot_service import download_manifesthub2_depot
+from app.services.setting_service import daily_limit_for_user, get_discord_guild_id
 
 router = APIRouter(prefix="/api",tags=["API"])
 
@@ -70,11 +70,22 @@ async def download_manifest_endpoint(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if quota_exceeded(db, user.id):
+    if get_discord_guild_id(db) and not user.in_guild:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "You must be a member of the Discord server to download manifests. "
+                "Please join the server and login again."
+            ),
+        )
+
+    daily_limit = daily_limit_for_user(db, user)
+
+    if quota_exceeded(db, user):
         raise HTTPException(
             status_code=429,
             detail=(
-                f"Daily download limit reached ({DOWNLOAD_DAILY_LIMIT}/day). "
+                f"Daily download limit reached ({daily_limit}/day). "
                 "Please try again tomorrow."
             ),
         )
@@ -117,11 +128,11 @@ async def download_manifest_endpoint(
             f"Failed to download manifest from {source}."
         )
 
-    remaining_before = downloads_remaining(db, user.id)
+    remaining_before = downloads_remaining(db, user)
 
     headers = {
         "x-downloads-remaining": str(max(0, remaining_before - 1)),
-        "x-downloads-limit": str(DOWNLOAD_DAILY_LIMIT),
+        "x-downloads-limit": str(daily_limit),
     }
 
     for header in (
@@ -233,4 +244,25 @@ async def download_depot_endpoint(
         status_code=response.status_code,
         headers=headers,
         background=BackgroundTask(client.aclose),
+    )
+
+@router.get("/library-stats")
+async def library_stats(
+    db: Session = Depends(get_db),
+):
+
+    response = await get_hubcap_library_stats(db)
+
+    if response.status_code == 200:
+        return response.json()
+
+    if response.status_code == 404:
+        raise HTTPException(
+            404,
+            "Library not found."
+        )
+
+    raise HTTPException(
+        response.status_code,
+        "Failed to fetch library stats."
     )

@@ -27,6 +27,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 DISCORD_TOKEN_URL = "https://discord.com/api/oauth2/token"
 DISCORD_USER_URL = "https://discord.com/api/users/@me"
+DISCORD_MEMBER_URL = "https://discord.com/api/users/@me/guilds/{guild_id}/member"
 
 # DOWNLOAD LIMIT
 DOWNLOAD_DAILY_LIMIT = _int_env("DOWNLOAD_DAILY_LIMIT", 3)

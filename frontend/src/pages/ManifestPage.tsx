@@ -386,6 +386,11 @@ export default function ManifestPage() {
         return null;
       }
 
+      if (res.status === 403) {
+        setDlStatus(`✗ ${await extractErrorMessage(res)}`);
+        return null;
+      }
+
       if (res.status === 429) {
         setDlStatus(`✗ Daily download limit reached (${user.daily_limit}/day). Try again tomorrow.`);
         refreshUser();
@@ -799,7 +804,7 @@ export default function ManifestPage() {
               {!user ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <p style={{ fontSize: 13, color: '#9CA3AF', textAlign: 'center', lineHeight: 1.5 }}>
-                    Login with Discord to download manifests. You get 3 downloads per day.
+                    Login with Discord to download manifests. Your daily download limit is based on your Discord role.
                   </p>
                   <button
                     type="button"

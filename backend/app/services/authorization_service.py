@@ -14,3 +14,10 @@ def get_ryuu2_cookie(db: Session) -> str | None:
         return setting.value
     
     return None
+
+def get_hubcap_cookie(db: Session) -> str | None:
+    setting = get_setting(db, "hubcap_cookie")
+    if setting and setting.value:
+        return setting.value
+    
+    return None

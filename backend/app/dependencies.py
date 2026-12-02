@@ -53,13 +53,17 @@ def get_current_user(
     return user
 
 def verify_admin_credentials(username: str, password: str) -> bool:
-    if ADMIN_USERNAME is None or ADMIN_PASSWORD is None or ADMIN_API_KEY is None:
+    if ADMIN_USERNAME is not None and ADMIN_PASSWORD is not None:
+        username_ok = secrets.compare_digest(username, ADMIN_USERNAME)
+        password_ok = secrets.compare_digest(password, ADMIN_PASSWORD)
+        return username_ok and password_ok
+
+    # Fallback for deployments that only configure ADMIN_API_KEY:
+    # sign in with username "admin" and the admin API key as the password.
+    if ADMIN_API_KEY is None:
         return False
 
-    username_ok = secrets.compare_digest(username, ADMIN_USERNAME)
-    password_ok = secrets.compare_digest(password, ADMIN_PASSWORD)
-
-    return username_ok and password_ok
+    return username == "admin" and secrets.compare_digest(password, ADMIN_API_KEY)
 
 def verify_admin_key(x_api_key: str = Header(...)):
     if ADMIN_API_KEY is None or not secrets.compare_digest(x_api_key, ADMIN_API_KEY):
@@ -95,6 +99,21 @@ async def get_hubcap_game_status(db: Session, app_id: int):
             f"{HUBCAP_API}/status/{app_id}",
             headers={
                 "Authorization": f"Bearer {hubcap_api_key}"
+            }
+        )
+
+        return response
+
+async def get_hubcap_library_stats(db: Session):
+    from app.services.authorization_service import get_hubcap_cookie
+    hubcap_cookie = get_hubcap_cookie(db)
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.get(
+            "https://hubcapmanifest.com/api/library-stats",
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+                "Cookie": f"{hubcap_cookie}"
             }
         )
 

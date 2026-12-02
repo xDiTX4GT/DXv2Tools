@@ -7,6 +7,7 @@ from app.dependencies import get_db, get_bearer_token, get_current_user
 from app.models import User
 from app.schemas import DiscordUserResponse
 from app.services import auth_service
+from app.services.setting_service import get_discord_guild_id
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
 
@@ -53,8 +54,24 @@ async def discord_callback(
         return RedirectResponse(_frontend_redirect(error="invalid_state"), status_code=302)
 
     try:
-        discord_user = await auth_service.exchange_code_for_user(code)
-        user = auth_service.upsert_user(db, discord_user)
+        discord_user, access_token = await auth_service.exchange_code_for_user(code)
+        guild_id = get_discord_guild_id(db)
+        role_ids: list[str] = []
+        in_guild = False
+
+        if guild_id:
+            member = await auth_service.fetch_guild_member(access_token, guild_id)
+
+            if member is not None:
+                role_ids = [str(role_id) for role_id in member.get("roles", [])]
+                in_guild = True
+
+        user = auth_service.upsert_user(
+            db,
+            discord_user,
+            role_ids=role_ids,
+            in_guild=in_guild,
+        )
         token = auth_service.create_user_session(db, user)
     except Exception:
         return RedirectResponse(_frontend_redirect(error="oauth_failed"), status_code=302)

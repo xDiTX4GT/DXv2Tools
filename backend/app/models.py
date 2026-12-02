@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Text, DateTime, Integer, ForeignKey
+from sqlalchemy import Column, String, Text, DateTime, Integer, Boolean, ForeignKey
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -24,6 +24,8 @@ class User(Base):
     global_name = Column(String(100), nullable=True)
     email = Column(String(255), nullable=True)
     avatar = Column(String(255), nullable=True)
+    roles = Column(Text, nullable=True)
+    in_guild = Column(Boolean, nullable=False, default=False)
     created_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

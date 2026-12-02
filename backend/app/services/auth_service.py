@@ -1,3 +1,4 @@
+import json
 import secrets
 import httpx
 from datetime import datetime, timedelta, timezone
@@ -10,10 +11,11 @@ from app.config import (
     DISCORD_AUTHORIZE_URL,
     DISCORD_TOKEN_URL,
     DISCORD_USER_URL,
-    DOWNLOAD_DAILY_LIMIT,
+    DISCORD_MEMBER_URL,
     SESSION_TTL_DAYS,
 )
 from app.models import User, UserSession, DownloadRecord, OAuthState
+from app.services.setting_service import daily_limit_for_user
 
 OAUTH_STATE_TTL_MINUTES = 10
 
@@ -31,7 +33,7 @@ def build_authorize_url(state: str) -> str:
         "client_id": DISCORD_CLIENT_ID,
         "redirect_uri": DISCORD_REDIRECT_URI,
         "response_type": "code",
-        "scope": "identify",
+        "scope": "identify guilds.members.read",
         "state": state,
     }
     return f"{DISCORD_AUTHORIZE_URL}?{urlencode(params)}"
@@ -61,7 +63,7 @@ def consume_oauth_state(db: Session, state: str) -> bool:
     return record.expires_at >= _now()
 
 
-async def exchange_code_for_user(code: str) -> dict:
+async def exchange_code_for_user(code: str) -> tuple[dict, str]:
     data = {
         "client_id": DISCORD_CLIENT_ID,
         "client_secret": DISCORD_CLIENT_SECRET,
@@ -93,10 +95,31 @@ async def exchange_code_for_user(code: str) -> dict:
         if user_response.status_code != 200:
             raise ValueError("Failed to fetch Discord user profile.")
 
-        return user_response.json()
+        return user_response.json(), access_token
 
 
-def upsert_user(db: Session, discord_user: dict) -> User:
+async def fetch_guild_member(access_token: str, guild_id: str) -> dict | None:
+    async with httpx.AsyncClient(timeout=30) as client:
+        response = await client.get(
+            DISCORD_MEMBER_URL.format(guild_id=guild_id),
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+
+    if response.status_code == 404:
+        return None
+
+    if response.status_code != 200:
+        raise ValueError("Failed to fetch Discord guild membership.")
+
+    return response.json()
+
+
+def upsert_user(
+    db: Session,
+    discord_user: dict,
+    role_ids: list[str] | None = None,
+    in_guild: bool = True,
+) -> User:
     discord_id = str(discord_user.get("id", ""))
 
     if not discord_id:
@@ -112,6 +135,16 @@ def upsert_user(db: Session, discord_user: dict) -> User:
     user.global_name = discord_user.get("global_name")
     user.email = discord_user.get("email")
     user.avatar = discord_user.get("avatar")
+    user.roles = json.dumps(
+        sorted(
+            {
+                str(role_id).strip()
+                for role_id in (role_ids or [])
+                if str(role_id).strip()
+            }
+        )
+    )
+    user.in_guild = in_guild
     user.last_login_at = _now()
 
     db.commit()
@@ -170,12 +203,12 @@ def downloads_today(db: Session, user_id: int) -> int:
     )
 
 
-def downloads_remaining(db: Session, user_id: int) -> int:
-    return max(0, DOWNLOAD_DAILY_LIMIT - downloads_today(db, user_id))
+def downloads_remaining(db: Session, user: User) -> int:
+    return max(0, daily_limit_for_user(db, user) - downloads_today(db, user.id))
 
 
-def quota_exceeded(db: Session, user_id: int) -> bool:
-    return downloads_today(db, user_id) >= DOWNLOAD_DAILY_LIMIT
+def quota_exceeded(db: Session, user: User) -> bool:
+    return downloads_today(db, user.id) >= daily_limit_for_user(db, user)
 
 
 def record_download(db: Session, user_id: int, app_id: int, source: str) -> None:
@@ -213,6 +246,7 @@ def avatar_url(user: User) -> str | None:
 
 def build_user_response(db: Session, user: User) -> dict:
     used = downloads_today(db, user.id)
+    daily_limit = daily_limit_for_user(db, user)
 
     return {
         "discord_id": user.discord_id,
@@ -220,6 +254,6 @@ def build_user_response(db: Session, user: User) -> dict:
         "global_name": user.global_name,
         "avatar_url": avatar_url(user),
         "downloads_today": used,
-        "daily_limit": DOWNLOAD_DAILY_LIMIT,
-        "downloads_remaining": max(0, DOWNLOAD_DAILY_LIMIT - used),
+        "daily_limit": daily_limit,
+        "downloads_remaining": max(0, daily_limit - used),
     }
