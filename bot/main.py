@@ -48,9 +48,9 @@ def _status_emoji(value: str) -> str:
 
 
 def _latency_emoji(latency_ms: float) -> str:
-    if latency_ms < 300:
-        return "🟢"
     if latency_ms < 800:
+        return "🟢"
+    if latency_ms < 1000:
         return "🟠"
     return "🔴"
 

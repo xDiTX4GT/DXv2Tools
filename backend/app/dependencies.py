@@ -7,7 +7,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from app.database import SessionLocal, engine
 from app.models import AppSetting, User
-from app.config import ADMIN_API_KEY, ADMIN_USERNAME, ADMIN_PASSWORD, HUBCAP_API
+from app.config import (
+    ADMIN_API_KEY,
+    ADMIN_USERNAME,
+    ADMIN_PASSWORD,
+    FORCE_DATABASE_DOWN,
+    HUBCAP_API,
+)
 
 def get_db():
     db = SessionLocal()
@@ -121,6 +127,10 @@ async def get_hubcap_library_stats(db: Session):
 
 logger = logging.getLogger(__name__)
 def database_is_reachable() -> bool:
+    if FORCE_DATABASE_DOWN:
+        logger.warning("FORCE_DATABASE_DOWN is enabled; reporting database as unreachable.")
+        return False
+
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
