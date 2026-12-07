@@ -11,7 +11,6 @@ from app.config import (
     ADMIN_API_KEY,
     ADMIN_USERNAME,
     ADMIN_PASSWORD,
-    FORCE_DATABASE_DOWN,
     HUBCAP_API,
 )
 
@@ -64,8 +63,6 @@ def verify_admin_credentials(username: str, password: str) -> bool:
         password_ok = secrets.compare_digest(password, ADMIN_PASSWORD)
         return username_ok and password_ok
 
-    # Fallback for deployments that only configure ADMIN_API_KEY:
-    # sign in with username "admin" and the admin API key as the password.
     if ADMIN_API_KEY is None:
         return False
 
