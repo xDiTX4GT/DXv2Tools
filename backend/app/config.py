@@ -14,13 +14,6 @@ def _int_env(name: str, default: int) -> int:
 
 ALLOWED_ORIGINS = [origin.strip()for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")if origin.strip()]
 DATABASE_URL: str = os.getenv("DATABASE_URL")
-# Testing only: force health checks to report the database as unreachable.
-FORCE_DATABASE_DOWN = os.getenv("FORCE_DATABASE_DOWN", "1").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-    "on",
-}
 ADMIN_API_KEY = os.getenv("ADMIN_API_KEY")
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")

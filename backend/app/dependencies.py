@@ -127,10 +127,7 @@ async def get_hubcap_library_stats(db: Session):
 
 logger = logging.getLogger(__name__)
 def database_is_reachable() -> bool:
-    if FORCE_DATABASE_DOWN:
-        logger.warning("FORCE_DATABASE_DOWN is enabled; reporting database as unreachable.")
-        return False
-
+    
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
