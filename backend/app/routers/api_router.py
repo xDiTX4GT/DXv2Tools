@@ -60,9 +60,6 @@ async def manifest_status(
         "Failed to fetch manifest status."
     )
 
-#GET
-#/api/manifest/{app_id}?source=hubcap|ManifestHub2
-#Download a game manifest ZIP file. Requires Discord login and counts toward the daily limit.
 @router.get("/manifest/{app_id}")
 async def download_manifest_endpoint(
     app_id: int,

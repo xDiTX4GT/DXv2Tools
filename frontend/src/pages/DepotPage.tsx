@@ -23,7 +23,7 @@ export default function DepotPage() {
 
   const handleDownload = async () => {
     if (!depotId || !manifestId || !apiKey) {
-      setMessage("Semua field wajib diisi.");
+      setMessage("All fields must be filled in.");
       return;
     }
 
@@ -76,12 +76,12 @@ export default function DepotPage() {
 
       window.URL.revokeObjectURL(url);
 
-      setMessage("Download berhasil!");
+      setMessage("Download successful!");
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Terjadi kesalahan saat download."
+          : "An error occurred while downloading."
       );
     } finally {
       setLoading(false);
@@ -110,7 +110,7 @@ export default function DepotPage() {
     display: "block",
   };
 
-  const success = message === "Download berhasil!";
+  const success = message === "Download successful!";
   const isError = message !== "" && !success;
 
   return (
@@ -188,7 +188,7 @@ export default function DepotPage() {
               onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(42,45,62,0.8)")}
             />
             <p style={{ marginTop: 8, fontSize: 12, color: "#9CA3AF" }}>
-              Get an API key from <a href="https://manifesthub2.filegear-sg.me" target="_blank" rel="noopener noreferrer" style={{color: "#A855F7",fontWeight: 600,textDecoration: "none",}}>HERE</a>.
+              Get an API key from <a href="https://manifesthub2.filegear-sg.me" target="_blank" rel="noopener noreferrer" style={{color: "#A855F7",fontWeight: 600,textDecoration: "none",}}>HERE</a>. (Valid for 24 hours.)
             </p>
           </div>
 
