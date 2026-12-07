@@ -7,7 +7,6 @@ import ManifestPage from "./pages/ManifestPage";
 import DepotPage from "./pages/DepotPage";
 import FixesPage from "./pages/FixesPage";
 import Admin from "./pages/AdminPage";
-import Api from "./pages/ApiPage"
 import AuthCallbackPage from "./pages/AuthCallbackPage";
 import { isAuthCallbackLocation, refreshUser } from "./auth";
 import { getPageFromPath, navigate } from "./router";
@@ -37,8 +36,6 @@ return (
         <AuthCallbackPage />
       ) : currentPage === 'admin' ? (
         <Admin />
-      ) : currentPage === 'api' ? (
-        <Api />
       ) : (
         <>
           <Navbar currentPage={currentPage} onNavigate={navigate} />
