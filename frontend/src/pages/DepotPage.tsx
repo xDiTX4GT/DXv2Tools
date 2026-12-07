@@ -1,6 +1,30 @@
 import { API_URL } from "../config";
 import { useEffect, useState } from "react";
 
+const getFriendlyErrorMessage = (status: number): string => {
+  if (status === 400) {
+    return "Invalid Depot ID or Manifest ID. Please check your input.";
+  }
+
+  if (status === 401 || status === 403) {
+    return "Your API key is invalid or has expired. Please get a new key and try again.";
+  }
+
+  if (status === 404) {
+    return "Manifest not found. Please double-check the Depot ID and Manifest ID.";
+  }
+
+  if (status === 429) {
+    return "Too many requests. Please wait a moment before trying again.";
+  }
+
+  if (status >= 500) {
+    return "The server is temporarily unavailable. Please try again in a few moments.";
+  }
+
+  return "Download failed. Please check your details and try again.";
+};
+
 export default function DepotPage() {
   const [depotId, setDepotId] = useState("");
   const [manifestId, setManifestId] = useState("");
@@ -42,10 +66,15 @@ export default function DepotPage() {
       );
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(
-          errorText || `HTTP Error: ${response.status}`
+        // Keep the raw backend response out of the UI: log it for debugging
+        // and show a user-friendly message based on the status code instead.
+        const rawError = await response.text().catch(() => "");
+        console.error(
+          `Depot download failed (${response.status}):`,
+          rawError
         );
+
+        throw new Error(getFriendlyErrorMessage(response.status));
       }
 
       const blob = await response.blob();
@@ -78,11 +107,20 @@ export default function DepotPage() {
 
       setMessage("Download successful!");
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "An error occurred while downloading."
-      );
+      console.error("Depot download error:", error);
+
+      if (error instanceof TypeError) {
+        // fetch() rejects with TypeError on network/CORS failures.
+        setMessage(
+          "Unable to connect to the server. Please check your connection and try again."
+        );
+      } else {
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : "An error occurred while downloading. Please try again."
+        );
+      }
     } finally {
       setLoading(false);
     }
