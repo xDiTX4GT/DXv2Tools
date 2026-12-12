@@ -16,7 +16,7 @@ Service ini didaftarkan sebagai `rust-backend` di `vercel.json` root project dan
 diekspos di prefix `/rust-api`:
 
 ```
-/rust-api, /rust-api/*  -> service "rust-backend" (route internal: /api/index)
+/rust-api, /rust-api/*  -> service "rust-backend" (route internal: /)
 /api/*                  -> service "backend" (FastAPI)
 /*                      -> service "frontend" (Vite SPA)
 ```
@@ -35,20 +35,21 @@ Rust hanya terdeteksi otomatis kalau ada `Cargo.toml` **dan** `src/main.rs`;
 project ini memakai `api/index.rs` + `[[bin]]`, jadi service akan jatuh ke
 builder statis dan muncul sebagai **0 function** di Deployment Summary.
 
-Pemilihan function dilakukan di rewrite top-level dengan `destination.path`,
-bukan lewat rewrite di dalam service:
+Pemilihan function dilakukan di rewrite top-level dengan `destination.path`:
 
 ```json
 {
   "source": "/rust-api/(.*)",
-  "destination": { "service": "rust-backend", "path": "/api/index" }
+  "destination": { "service": "rust-backend", "path": "/" }
 }
 ```
 
-`path` hanya memilih route di dalam service; path yang dibaca kode service tetap
-path asli (`/rust-api/...`). Karena itu Axum harus tetap men-`nest` route pada
-`API_PREFIX`. Rewrite di dalam service akan mengubah path yang dilihat kode dan
-membuat route Axum tidak cocok.
+Di dalam service (mode `services` v2), build output Rust **selalu dinamai function
+`index`**, bukan `api/index`. Jadi function-nya berada di route `/` milik service,
+dan `destination.path` harus `"/"`. `path` hanya memilih route di dalam service;
+path yang dibaca kode service tetap path asli (`/rust-api/...`). Karena itu Axum
+harus tetap men-`nest` route pada `API_PREFIX`. Rewrite di dalam service akan
+mengubah path yang dilihat kode dan membuat route Axum tidak cocok.
 
 Prefix `/rust-api` dipakai agar tidak bertabrakan dengan catch-all frontend maupun
 route `/api/*` FastAPI.
@@ -117,8 +118,9 @@ mendaftarkan route di luar `API_PREFIX`, karena path tersebut sudah dimiliki fro
 
 Kalau butuh function terpisah (mis. `/rust-api/public`), buat file baru di `api/`,
 tambahkan `[[bin]]` dengan path yang sesuai di `Cargo.toml`, lalu tambahkan rewrite
-top-level baru dengan `destination.path` ke function tersebut (letaknya di atas
-catch-all `/rust-api/(.*)`).
+top-level baru ke function tersebut (letaknya di atas catch-all `/rust-api/(.*)`).
+Catatan: di dalam service, semua entrypoint dipetakan ke function `index`; function
+tambahan per file hanya berlaku kalau service dibuild sebagai project tunggal.
 Hobby dibatasi 12 function per deployment, jadi untuk backend biasa
 satu router + catch-all lebih efisien.
 
@@ -130,7 +132,7 @@ satu router + catch-all lebih efisien.
 | `Cargo.toml` | `vercel_runtime = { version = "2.4", features = ["axum"] }` | Menyediakan `VercelLayer` untuk Axum |
 | `vercel.json` (root) | `services["rust-backend"].root = "rust-backend"` | Mendaftarkan service Rust di deployment yang sama |
 | `vercel.json` (root) | `services["rust-backend"].entrypoint = "api/index.rs"` | Wajib: memberi tahu Vercel bahwa service ini runtime Rust |
-| `vercel.json` (root) | `rewrites /rust-api/(.*) -> { service: "rust-backend", path: "/api/index" }` | Prefix publik service Rust + pemilihan function, dipisah dari `/api/*` dan frontend |
+| `vercel.json` (root) | `rewrites /rust-api/(.*) -> { service: "rust-backend", path: "/" }` | Prefix publik service Rust + pemilihan function service (`index` ada di `/`), dipisah dari `/api/*` dan frontend |
 
 ## Catatan dan limitasi runtime Rust (Beta)
 
@@ -152,7 +154,8 @@ satu router + catch-all lebih efisien.
 | --- | --- |
 | Deployment Summary: `rust-backend` **0 function** | `entrypoint` belum diisi di `services["rust-backend"]`, sehingga service dibuild sebagai static. Isi `"entrypoint": "api/index.rs"`. |
 | Build gagal / function 404 | Pastikan setiap file `api/*.rs` punya `[[bin]]` dengan `path` yang sama persis |
-| Semua path `/rust-api/*` 404 | Cek `entrypoint` service dan `destination.path = "/api/index"` pada rewrite top-level `/rust-api/(.*)` |
+| Semua path `/rust-api/*` 404 | Cek `entrypoint` service dan `destination.path = "/"` pada rewrite top-level `/rust-api/(.*)`. Di dalam service function selalu bernama `index` (route `/`), bukan `api/index` |
+| Deploy tunggal `rust-backend` jalan, tapi multi-service 404 | Wajar: deploy tunggal memakai function `api/index.rs` di `/api/index`, sedangkan di dalam service function-nya diganti jadi `index` di `/`. Pakai `path: "/"` |
 | Route Axum 404 padahal function jalan | Route didaftarkan di luar `API_PREFIX`; gunakan `Router::nest(API_PREFIX, ...)`. Jangan pakai rewrite di dalam service karena mengubah path yang dilihat kode |
 | `cargo run` error "no bin target" | Memang disengaja; gunakan `cargo run --example dev-server` |
 | Error compile edition 2024 | `rustup update stable` (toolchain lokal harus terbaru) |

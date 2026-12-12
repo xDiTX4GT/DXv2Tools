@@ -29,14 +29,14 @@
       "source": "/rust-api",
       "destination": {
         "service": "rust-backend",
-        "path": "/api/index"
+        "path": "/"
       }
     },
     {
       "source": "/rust-api/(.*)",
       "destination": {
         "service": "rust-backend",
-        "path": "/api/index"
+        "path": "/"
       }
     },
     {
