@@ -11,7 +11,7 @@ async fn main() {
         .await
         .unwrap();
 
-    println!("Server running on http://{addr}");
+    println!("Server running on http://{addr}/rust-api");
 
     axum::serve(listener, app())
         .await

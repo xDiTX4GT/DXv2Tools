@@ -6,23 +6,31 @@ Rewrite backend DXv2Tools dengan Rust + [Axum](https://github.com/tokio-rs/axum)
 ## Struktur project
 
 ```
-api/index.rs          # Entry point Vercel Function (adapter VercelLayer)
-examples/dev-server.rs# HTTP server biasa untuk development lokal
-src/lib.rs            # Router Axum bersama (satu-satunya tempat menambah route)
-vercel.json           # Rewrite catch-all -> /api/index + region
-.vercelignore         # File yang tidak perlu di-upload ke Vercel
-Cargo.toml            # Dependency + [[bin]] "api"
+api/index.rs           # Entry point Vercel Function (adapter VercelLayer)
+examples/dev-server.rs # HTTP server biasa untuk development lokal
+src/lib.rs             # Router Axum bersama (satu-satunya tempat menambah route)
+Cargo.toml             # Dependency + [[bin]] "api"
 ```
 
-Semua request (`/`, `/apa-saja`) di-rewrite ke function `/api/index`, lalu Axum yang
-mencocokkan route-nya berdasarkan path asli.
+Service ini didaftarkan sebagai `rust-backend` di `vercel.json` root project dan
+diekspos di prefix `/rust-api`:
+
+```
+/rust-api, /rust-api/*  -> service "rust-backend" (rewrite internal /(.*) -> /api/index)
+/api/*                  -> service "backend" (FastAPI)
+/*                      -> service "frontend" (Vite SPA)
+```
+
+Prefix `/rust-api` dipakai agar tidak bertabrakan dengan catch-all frontend maupun
+route `/api/*` FastAPI. Request di dalam service di-rewrite ke function `/api/index`,
+lalu Axum mencocokkan route berdasarkan path asli (`/rust-api/...`).
 
 ## Development lokal
 
 ### Sebagai server biasa (paling cepat)
 
 ```bash
-cargo run --example dev-server          # http://localhost:3000
+cargo run --example dev-server          # http://localhost:3000/rust-api
 PORT=8080 cargo run --example dev-server
 ```
 
@@ -38,6 +46,10 @@ npx vercel dev                          # butuh `vercel login` sekali
 
 Prasyarat: Node.js + Vercel CLI, Rust stable (project ini memakai edition 2024).
 
+Service ini adalah bagian dari deployment yang sama dengan `frontend` dan `backend`
+FastAPI. Jalankan deploy dari **root repository** (tempat `vercel.json` berada), bukan
+dari folder `rust-backend`.
+
 ### Via CLI
 
 ```bash
@@ -47,30 +59,37 @@ npx vercel deploy --prod
 
 ### Via Git
 
-1. Push repo ini ke GitHub/GitLab/Bitbucket.
+1. Push repo ke GitHub/GitLab/Bitbucket.
 2. Import project di dashboard Vercel.
-3. Tidak perlu mengisi Framework Preset, Build Command, atau Output Directory —
-   Vercel mendeteksi `api/*.rs` dan mem-build dari source memakai `Cargo.toml`.
+3. Tidak perlu mengisi Framework Preset, Build Command, atau Output Directory.
+   Vercel membaca `services` di `vercel.json` root dan mendeteksi Rust dari
+   `rust-backend/api/*.rs` + `Cargo.toml`.
 
 `target/` tidak perlu di-commit (sudah ada di `.gitignore`), Vercel yang melakukan build.
 
 ## Menambah endpoint
 
-Cukup tambahkan route di `src/lib.rs`:
+Cukup tambahkan route di `src/lib.rs` di dalam router yang sudah di-`nest` pada
+`API_PREFIX`:
 
 ```rust
 pub fn app() -> Router {
-    Router::new()
-        .route("/", get(hello))
-        .route("/health", get(health))
+    Router::new().nest(
+        API_PREFIX,
+        Router::new()
+            .route("/", get(hello))
+            .route("/health", get(health)),
+    )
 }
 ```
 
-Karena `vercel.json` me-rewrite semua path ke `/api/index`, route baru langsung bisa
-diakses tanpa mengubah konfigurasi apa pun.
+Route baru otomatis tersedia di `/rust-api/...` tanpa mengubah `vercel.json`. Jangan
+mendaftarkan route di luar `API_PREFIX`, karena path tersebut sudah dimiliki frontend
+(catch-all) atau FastAPI (`/api/*`).
 
-Kalau butuh function terpisah (mis. `/api/public`), buat file baru di `api/`, tambahkan
-`[[bin]]` dengan path yang sesuai di `Cargo.toml`, lalu sesuaikan `vercel.json`.
+Kalau butuh function terpisah (mis. `/rust-api/public`), buat file baru di `api/`,
+tambahkan `[[bin]]` dengan path yang sesuai di `Cargo.toml`, lalu sesuaikan rewrite
+internal service `rust-backend` di `vercel.json`.
 Hobby dibatasi 12 function per deployment, jadi untuk backend biasa
 satu router + catch-all lebih efisien.
 
@@ -80,8 +99,9 @@ satu router + catch-all lebih efisien.
 | --- | --- | --- |
 | `Cargo.toml` | `[[bin]] api = api/index.rs` | Setiap handler di `api/` wajib punya `[[bin]]` unik |
 | `Cargo.toml` | `vercel_runtime = { version = "2.4", features = ["axum"] }` | Menyediakan `VercelLayer` untuk Axum |
-| `vercel.json` | `rewrites /(.*) -> /api/index` | Semua path masuk ke satu function |
-| `vercel.json` | `regions: ["sin1"]` | Singapore (terdekat dengan Indonesia); ganti sesuai kebutuhan |
+| `vercel.json` (root) | `services["rust-backend"].root = "rust-backend"` | Mendaftarkan service Rust di deployment yang sama |
+| `vercel.json` (root) | `services["rust-backend"].rewrites /(.*) -> /api/index` | Semua request di dalam service masuk ke satu function |
+| `vercel.json` (root) | `rewrites /rust-api/(.*) -> { service: "rust-backend" }` | Prefix publik service Rust, dipisah dari `/api/*` dan frontend |
 
 ## Catatan dan limitasi runtime Rust (Beta)
 
@@ -102,7 +122,8 @@ satu router + catch-all lebih efisien.
 | Gejala | Penyebab / solusi |
 | --- | --- |
 | Build gagal / function 404 | Pastikan setiap file `api/*.rs` punya `[[bin]]` dengan `path` yang sama persis |
-| Semua path 404 | Cek `rewrites` di `vercel.json` mengarah ke `/api/index` |
+| Semua path `/rust-api/*` 404 | Cek rewrite internal service `rust-backend` mengarah ke `/api/index` |
+| Route Axum 404 padahal function jalan | Route didaftarkan di luar `API_PREFIX`; gunakan `Router::nest(API_PREFIX, ...)` |
 | `cargo run` error "no bin target" | Memang disengaja; gunakan `cargo run --example dev-server` |
 | Error compile edition 2024 | `rustup update stable` (toolchain lokal harus terbaru) |
 

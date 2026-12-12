@@ -5,6 +5,15 @@
       "root": "backend",
       "framework": "fastapi"
     },
+    "rust-backend": {
+      "root": "rust-backend",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/api/index"
+        }
+      ]
+    },
     "frontend": {
       "root": "frontend",
       "framework": "vite",
@@ -20,6 +29,18 @@
     {
       "source": "/steam-api/(.*)",
       "destination": "https://store.steampowered.com/api/$1"
+    },
+    {
+      "source": "/rust-api",
+      "destination": {
+        "service": "rust-backend"
+      }
+    },
+    {
+      "source": "/rust-api/(.*)",
+      "destination": {
+        "service": "rust-backend"
+      }
     },
     {
       "source": "/api/(.*)",
