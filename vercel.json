@@ -7,7 +7,20 @@
     },
     "rust-backend": {
       "root": "rust-backend",
-      "entrypoint": "api/index.rs"
+      "entrypoint": "api/index.rs",
+      "routes": [
+        {
+          "src": "/(.*)",
+          "dest": "/index",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/$1"
+            }
+          ]
+        }
+      ]
     },
     "frontend": {
       "root": "frontend",
@@ -28,15 +41,13 @@
     {
       "source": "/rust-api",
       "destination": {
-        "service": "rust-backend",
-        "path": "/"
+        "service": "rust-backend"
       }
     },
     {
       "source": "/rust-api/(.*)",
       "destination": {
-        "service": "rust-backend",
-        "path": "/"
+        "service": "rust-backend"
       }
     },
     {

@@ -16,17 +16,26 @@ Service ini didaftarkan sebagai `rust-backend` di `vercel.json` root project dan
 diekspos di prefix `/rust-api`:
 
 ```
-/rust-api, /rust-api/*  -> service "rust-backend" (route internal: /)
+/rust-api, /rust-api/*  -> service "rust-backend" (semua path -> function index)
 /api/*                  -> service "backend" (FastAPI)
 /*                      -> service "frontend" (Vite SPA)
 ```
 
-Service Rust **wajib** mendeklarasikan `entrypoint`:
+Service Rust **wajib** mendeklarasikan `entrypoint` + `routes`:
 
 ```json
 "rust-backend": {
   "root": "rust-backend",
-  "entrypoint": "api/index.rs"
+  "entrypoint": "api/index.rs",
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/index",
+      "transforms": [
+        { "type": "request.path", "op": "set", "args": "/$1" }
+      ]
+    }
+  ]
 }
 ```
 
@@ -35,21 +44,25 @@ Rust hanya terdeteksi otomatis kalau ada `Cargo.toml` **dan** `src/main.rs`;
 project ini memakai `api/index.rs` + `[[bin]]`, jadi service akan jatuh ke
 builder statis dan muncul sebagai **0 function** di Deployment Summary.
 
-Pemilihan function dilakukan di rewrite top-level dengan `destination.path`:
+Di dalam service (mode `services` v2), build output Rust **selalu dinamai function
+`index`**, bukan `api/index`. Function itu hanya menangani `/` (dan `/index`),
+bukan catch-all. Karena itu service mendefinisikan route sendiri:
+
+- `src: "/(.*)"` menangkap semua path yang di-route ke service.
+- `dest: "/index"` mengarahkan ke function `index`.
+- transform `request.path` mengembalikan path yang dibaca kode ke path asli
+  (`/rust-api/...`), sehingga Axum tetap menerima URL aslinya.
+
+Pola ini sama dengan yang dihasilkan builder FastAPI (`catch-all` + transform
+`request.path`), jadi tidak bergantung pada resolusi `destination.path`.
+Rewrite top-level cukup menunjuk service tanpa `path`:
 
 ```json
-{
-  "source": "/rust-api/(.*)",
-  "destination": { "service": "rust-backend", "path": "/" }
-}
+{ "source": "/rust-api/(.*)", "destination": { "service": "rust-backend" } }
 ```
 
-Di dalam service (mode `services` v2), build output Rust **selalu dinamai function
-`index`**, bukan `api/index`. Jadi function-nya berada di route `/` milik service,
-dan `destination.path` harus `"/"`. `path` hanya memilih route di dalam service;
-path yang dibaca kode service tetap path asli (`/rust-api/...`). Karena itu Axum
-harus tetap men-`nest` route pada `API_PREFIX`. Rewrite di dalam service akan
-mengubah path yang dilihat kode dan membuat route Axum tidak cocok.
+Axum harus tetap men-`nest` route pada `API_PREFIX`, karena transform di atas
+mengembalikan path publik apa adanya.
 
 Prefix `/rust-api` dipakai agar tidak bertabrakan dengan catch-all frontend maupun
 route `/api/*` FastAPI.

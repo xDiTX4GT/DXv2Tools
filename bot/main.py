@@ -107,7 +107,7 @@ class Client(discord.Client):
 
         try:
             async with session.get(
-                f"{API_URL}/api/health",
+                f"{API_URL}/rust-api/health",
                 timeout=aiohttp.ClientTimeout(total=100),
             ) as resp:
                 latency_ms = (time.perf_counter() - started) * 1000
