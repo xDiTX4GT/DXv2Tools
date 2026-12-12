@@ -3,7 +3,8 @@
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "fastapi"
+      "framework": "fastapi",
+      "entrypoint": "main:app"
     },
     "frontend": {
       "root": "frontend",
@@ -19,8 +20,26 @@
       "root": "rust-backend",
       "rewrites": [
         {
-          "source": "/(.*)",
-          "destination": "/api/index"
+          "source": "/rust",
+          "destination": "/api/index",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/"
+            }
+          ]
+        },
+        {
+          "source": "/rust/(.*)",
+          "destination": "/api/index",
+          "transforms": [
+            {
+              "type": "request.path",
+              "op": "set",
+              "args": "/$1"
+            }
+          ]
         }
       ]
     }
@@ -37,15 +56,21 @@
       }
     },
     {
-      "source": "/(.*)",
+      "source": "/rust",
       "destination": {
-        "service": "frontend"
+        "service": "rust-backend"
       }
     },
     {
-      "source": "/rust/(/.*)",
+      "source": "/rust/(.*)",
       "destination": {
         "service": "rust-backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
       }
     }
   ]
