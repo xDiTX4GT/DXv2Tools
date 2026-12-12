@@ -14,6 +14,15 @@
           "destination": "/index.html"
         }
       ]
+    },
+    "rust-backend": {
+      "root": "rust-backend",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/api/index"
+        }
+      ]
     }
   },
   "rewrites": [
@@ -31,6 +40,12 @@
       "source": "/(.*)",
       "destination": {
         "service": "frontend"
+      }
+    },
+    {
+      "source": "/rust/(/.*)",
+      "destination": {
+        "service": "rust-backend"
       }
     }
   ]
