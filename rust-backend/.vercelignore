@@ -1,0 +1,4 @@
+# Vercel membangun dari source; jangan upload hasil build lokal.
+target/
+OldFastAPIBackend/
+.vercel/

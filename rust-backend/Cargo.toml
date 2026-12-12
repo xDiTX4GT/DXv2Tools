@@ -1,0 +1,25 @@
+[package]
+name = "dxv2tools-backend-rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8"
+serde_json = "1.0.157"
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+vercel_runtime = { version = "2.4", features = ["axum"] }
+
+[lib]
+path = "src/lib.rs"
+
+# Satu-satunya binary target: handler Vercel Function.
+# Vercel memetakan file api/index.rs ke route /api/index.
+[[bin]]
+name = "api"
+path = "api/index.rs"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3
