@@ -28,7 +28,6 @@ pub fn app() -> Router {
     Router::new().nest(
         API_PREFIX,
         Router::new()
-            .route("/", get(hello))
             .route("/health", get(hello)),
     )
 }
