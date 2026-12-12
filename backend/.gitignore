@@ -3,9 +3,6 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Rust
-/target
-
 # Database
 *.db
 
