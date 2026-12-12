@@ -7,12 +7,7 @@
     },
     "rust-backend": {
       "root": "rust-backend",
-      "rewrites": [
-        {
-          "source": "/(.*)",
-          "destination": "/api/index"
-        }
-      ]
+      "entrypoint": "api/index.rs"
     },
     "frontend": {
       "root": "frontend",
@@ -33,13 +28,15 @@
     {
       "source": "/rust-api",
       "destination": {
-        "service": "rust-backend"
+        "service": "rust-backend",
+        "path": "/api/index"
       }
     },
     {
       "source": "/rust-api/(.*)",
       "destination": {
-        "service": "rust-backend"
+        "service": "rust-backend",
+        "path": "/api/index"
       }
     },
     {
