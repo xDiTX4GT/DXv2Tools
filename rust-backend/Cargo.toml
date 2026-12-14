@@ -5,10 +5,41 @@ edition = "2024"
 
 [dependencies]
 axum = "0.8"
+base64 = "0.22"
+bytes = "1"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+futures-util = "0.3"
+http = "1"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls",
+    "stream",
+    "json",
+    "charset",
+    "gzip",
+    "deflate",
+] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
+sqlx = { version = "0.8", default-features = false, features = [
+    "runtime-tokio-rustls",
+    "postgres",
+    "chrono",
+    "macros",
+] }
+subtle = "2"
+thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+url = "2"
 vercel_runtime = { version = "2.4", features = ["axum"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
 [lib]
 path = "src/lib.rs"

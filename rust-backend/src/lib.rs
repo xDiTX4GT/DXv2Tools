@@ -1,5 +1,15 @@
-use axum::{routing::get, Json, Router};
-use serde_json::json;
+pub mod app;
+pub mod config;
+pub mod db;
+pub mod dto;
+pub mod error;
+pub mod extractors;
+pub mod middleware;
+pub mod python;
+pub mod routes;
+pub mod services;
+pub mod state;
+pub mod validation;
 
 /// Prefix publik untuk service Rust.
 ///
@@ -8,26 +18,4 @@ use serde_json::json;
 /// maupun route `/api/*` milik backend FastAPI.
 pub const API_PREFIX: &str = "/rust-api";
 
-pub async fn hello() -> Json<serde_json::Value> {
-    Json(json!({
-        "status": "ok",
-        "checks": {
-            "backend": "ok",
-            "database": "ok",
-        },
-        "timestamp": "KeVlar",
-    }))
-}
-
-/// Router bersama untuk server lokal (`examples/dev-server.rs`) dan
-/// Vercel Function (`api/index.rs`).
-///
-/// Vercel meneruskan path asli ke Axum, jadi seluruh route didaftarkan
-/// di bawah [`API_PREFIX`].
-pub fn app() -> Router {
-    Router::new().nest(
-        API_PREFIX,
-        Router::new()
-            .route("/health", get(hello)),
-    )
-}
+pub use app::app;
