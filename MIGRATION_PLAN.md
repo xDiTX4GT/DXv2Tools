@@ -4,7 +4,7 @@
 >
 > **Tanggal analisis:** 2026-12-08
 >
-> **Sumber yang dibaca:** seluruh file di `OldFastAPIBackend/` (lihat §19) dan kondisi awal project Rust (`Cargo.toml`, `src/lib.rs`, `api/index.rs`, `examples/dev-server.rs`, `vercel.json`, `Readme.MD`).
+> **Sumber yang dibaca:** seluruh file di `backend/` (lihat §19) dan kondisi awal project Rust (`Cargo.toml`, `src/lib.rs`, `api/index.rs`, `examples/dev-server.rs`, `vercel.json`, `Readme.MD`).
 >
 > **Prinsip:** perilaku didokumentasikan dari implementasi aktual, bukan dari nama fungsi. Bagian yang tidak dapat dipastikan dari repository ditandai **UNRESOLVED**.
 
@@ -45,7 +45,7 @@ Risiko terbesar migrasi:
 ## 2. Struktur backend saat ini
 
 ```
-OldFastAPIBackend/
+backend/
 ├── main.py                       # bootstrap FastAPI, CORS, rate-limit handler, create_all, ensure columns
 ├── requirements.txt              # fastapi, uvicorn, python-dotenv, slowapi, sqlalchemy, psycopg2-binary, httpx
 ├── .env                          # konfigurasi lokal/production (berisi secret; nilai tidak disalin)
@@ -89,7 +89,7 @@ OldFastAPIBackend/
 
 ### 2.2 Lifecycle startup
 
-1. `app.config` memuat `OldFastAPIBackend/.env` (path dihitung dari lokasi file).
+1. `app.config` memuat `backend/.env` (path dihitung dari lokasi file).
 2. `app.database` membuat engine SQLAlchemy.
 3. `main.py` meng-import `app.models`, lalu menjalankan `Base.metadata.create_all(bind=engine)` **saat import**.
 4. `ensure_user_columns()` memeriksa tabel `users`; jika kolom `roles` belum ada, menambah `TEXT`; jika `in_guild` belum ada, menambah `BOOLEAN NOT NULL DEFAULT FALSE` (PostgreSQL) atau `DEFAULT 0` (dialek lain).
@@ -1368,24 +1368,24 @@ Sebelum implementasi dimulai, minimal putuskan:
 
 ### 19.1 Source FastAPI
 
-- `OldFastAPIBackend/main.py`
-- `OldFastAPIBackend/requirements.txt`
-- `OldFastAPIBackend/.env` (hanya nama variabel; nilai tidak disalin)
-- `OldFastAPIBackend/.gitignore`
-- `OldFastAPIBackend/app/config.py`
-- `OldFastAPIBackend/app/database.py`
-- `OldFastAPIBackend/app/dependencies.py`
-- `OldFastAPIBackend/app/limiter.py`
-- `OldFastAPIBackend/app/models.py`
-- `OldFastAPIBackend/app/schemas.py`
-- `OldFastAPIBackend/app/routers/admin_router.py`
-- `OldFastAPIBackend/app/routers/api_router.py`
-- `OldFastAPIBackend/app/routers/auth_router.py`
-- `OldFastAPIBackend/app/services/auth_service.py`
-- `OldFastAPIBackend/app/services/authorization_service.py`
-- `OldFastAPIBackend/app/services/depot_service.py`
-- `OldFastAPIBackend/app/services/manifest_service.py`
-- `OldFastAPIBackend/app/services/setting_service.py`
+- `backend/main.py`
+- `backend/requirements.txt`
+- `backend/.env` (hanya nama variabel; nilai tidak disalin)
+- `backend/.gitignore`
+- `backend/app/config.py`
+- `backend/app/database.py`
+- `backend/app/dependencies.py`
+- `backend/app/limiter.py`
+- `backend/app/models.py`
+- `backend/app/schemas.py`
+- `backend/app/routers/admin_router.py`
+- `backend/app/routers/api_router.py`
+- `backend/app/routers/auth_router.py`
+- `backend/app/services/auth_service.py`
+- `backend/app/services/authorization_service.py`
+- `backend/app/services/depot_service.py`
+- `backend/app/services/manifest_service.py`
+- `backend/app/services/setting_service.py`
 
 ### 19.2 Project Rust yang sudah ada
 
@@ -1400,4 +1400,4 @@ Sebelum implementasi dimulai, minimal putuskan:
 
 ### 19.3 Catatan
 
-Tidak ditemukan file Python lain di luar `OldFastAPIBackend/` selain `scripts/responsetime.py` (script benchmark eksternal, bukan bagian backend). Tidak ditemukan test, Alembic, Dockerfile, atau konfigurasi deployment Python di repository.
+Tidak ditemukan file Python lain di luar `backend/` selain `scripts/responsetime.py` (script benchmark eksternal, bukan bagian backend). Tidak ditemukan test, Alembic, Dockerfile, atau konfigurasi deployment Python di repository.
