@@ -13,7 +13,7 @@ pub const DISCORD_MEMBER_URL: &str = "https://discord.com/api/users/@me/guilds/{
 pub const HUBCAP_API: &str = "https://hubcapmanifest.com/api/v1";
 pub const HUBCAP_USER_STATS_URL: &str = "https://hubcapmanifest.com/api/v1/user/stats";
 pub const HUBCAP_LIBRARY_STATS_URL: &str = "https://hubcapmanifest.com/api/library-stats";
-pub const HUBCAP_LIBRARY_STATS_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+pub const HUBCAP_LIBRARY_STATS_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
 
 pub const RYUU2_REFERER: &str = "https://generator.ryuu.lol";
 pub const RYUU2_USAGE_URL: &str =
