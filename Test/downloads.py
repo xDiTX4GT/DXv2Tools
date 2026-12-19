@@ -1,11 +1,17 @@
+import os
 import requests
+from dotenv import load_dotenv
+
+load_dotenv()
+
+RYUU_COOKIE = os.getenv("RYUU_COOKIE")
 
 app_id=input("AppID: ")
 
 file_url = f"https://generator.ryuu.lol/download?appid={app_id}&file_type=manifest"
 page_url = "https://generator.ryuu.lol"
 headers = {
-    "Cookie": "",
+    "Cookie": f"{RYUU_COOKIE}",
     "Referer": page_url
 }
 
