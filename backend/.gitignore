@@ -25,8 +25,3 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
-
-TODO.md
-test_manifesthub_limit.bat
-/admin/old
-/Scripts/
