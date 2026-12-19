@@ -115,7 +115,7 @@ async def get_hubcap_library_stats(db: Session):
         response = await client.get(
             "https://hubcapmanifest.com/api/library-stats",
             headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
                 "Cookie": f"{hubcap_cookie}"
             }
         )
