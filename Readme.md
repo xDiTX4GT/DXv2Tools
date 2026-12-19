@@ -9,8 +9,8 @@
 
 **Stack:**
 - Frontend: Vite, React, Typescript.
-- Backend: Python FastAPI
+- Backend: Rust & FastAPI
 - Discord Bot: Python
 - Database: PostgreSQL
-- ORM: SQLAlchemy
+- ORM: SQLx & SQLAlchemy
 - Deployment: Vercel (Frontend & Backend), Wispbyte (Discord Bot), Supabase (Database)
